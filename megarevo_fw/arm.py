@@ -55,9 +55,8 @@ class Arm:
             self.cpu.mem_write(rom['sh_addr'] + rom['sh_size'], data.data())    # packed start values of the RAM
             self._variables = self._find_variables(elf.get_dwarf_info(), (*BLOCKS, 'gdata', 'mb_data_pool_iot'))
         self.called = []                                             # names of skipped routines that ran
-        self._skip = {a & ~1: n for n, (a, _) in self.symbols.items() if n.startswith(SKIPPED)}
-        self.cpu.hook_add(UC_HOOK_CODE, self._each_instruction)
-        self._stop_at = None
+        for name, (a, _) in self.symbols.items():
+            if name.startswith(SKIPPED): self.cpu.hook_add(UC_HOOK_CODE, self._skip, name, a & ~1, a & ~1)
         self._start_ram = self._run_start_code()
         self.settings = {}                                           # name -> address
         for block in BLOCKS:
@@ -133,20 +132,22 @@ class Arm:
 
     # ---- running code
 
-    def _each_instruction(self, cpu, address, size, _):
-        if address == self._stop_at:
-            cpu.emu_stop()
-        elif address in self._skip:
-            self.called.append(self._skip[address])
-            cpu.reg_write(UC_ARM_REG_R0, 0)
-            cpu.reg_write(UC_ARM_REG_PC, cpu.reg_read(UC_ARM_REG_LR))
+    def _skip(self, cpu, address, size, name):
+        """Called at the first instruction of a skipped routine: returns 0 to its caller."""
+        self.called.append(name)
+        cpu.reg_write(UC_ARM_REG_R0, 0)
+        cpu.reg_write(UC_ARM_REG_PC, cpu.reg_read(UC_ARM_REG_LR))
+
+    def _run(self, start, stop, limit):
+        """A routine that doesn't reach its end has no result, so that is an error."""
+        self.cpu.emu_start(start | 1, stop, count=limit)
+        pc = self.cpu.reg_read(UC_ARM_REG_PC) & ~1
+        if pc != stop: raise RuntimeError('the ARM code did not return, it stopped at %#x' % pc)
 
     def _run_start_code(self):
         """The C library unpacks the start values of all variables before main()."""
-        self._stop_at = self.address('main') & ~1
         self.cpu.reg_write(UC_ARM_REG_SP, RAM + 0xFF00)
-        self.cpu.emu_start(self.address('__main') | 1, 0, count=30_000_000)
-        self._stop_at = None
+        self._run(self.address('__main'), self.address('main') & ~1, 30_000_000)
         return self.read(RAM, RAM_SIZE)
 
     def call(self, name, *arguments, stack=()):
@@ -158,7 +159,7 @@ class Arm:
         self.cpu.reg_write(UC_ARM_REG_LR, RETURN | 1)
         for r, v in zip(REGISTERS, arguments):
             self.cpu.reg_write(r, v)
-        self.cpu.emu_start(self.address(name) | 1, RETURN, count=3_000_000)
+        self._run(self.address(name), RETURN, 3_000_000)
         self.result = self.cpu.reg_read(UC_ARM_REG_R0)
         return self.called
 

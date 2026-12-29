@@ -9,7 +9,7 @@ import unittest
 from array import array
 from types import SimpleNamespace
 
-from megarevo_fw import claims
+from megarevo_fw import claims, cli
 from megarevo_fw.c28x.cpu import Cpu
 from megarevo_fw.c28x.decoder import decode
 from megarevo_fw.c28x.machine import EmulationError, bits_float, float_bits
@@ -143,6 +143,11 @@ class Claims(unittest.TestCase):
             self.assertRegex(c.page, r'^[a-z-]+\.md#[a-z0-9-]+$')
             self.assertTrue(c.expected, c.name)
             self.assertLessEqual(set(c.expected), set(claims.BUILDS), c.name)
+
+    def test_selection_by_a_word_in_the_title(self):
+        self.assertEqual([c.name for c in cli.select(['Memory chip'])], ['what_is_saved'])
+        self.assertEqual(len(cli.select(None)), len(claims.load()))
+        with self.assertRaises(ValueError): cli.select(['no such check'])
 
 
 if __name__ == '__main__':

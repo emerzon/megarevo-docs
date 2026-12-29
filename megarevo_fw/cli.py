@@ -56,8 +56,16 @@ def show(value, indent=8):
     return ''.join('\n%s%s:%s%s' % (' ' * indent, k, '' if isinstance(v, dict) else ' ', show(v, indent + 4)) for k, v in value.items())
 
 
+def select(words):
+    """The checks with one of these words in their name or title."""
+    found = [c for c in claims.load() if not words or any(w.lower() in (c.name + ' ' + c.title).lower() for w in words)]
+    if not found: raise ValueError('no check has %s in its name' % ' or '.join('"%s"' % w for w in words))
+    return found
+
+
 def check(a):
     """Rerun the statements in the documentation."""
+    selected = select(a.only)
     module = prepare(a.module)
     program = Program(a.dsp)
     build = build_of(program.sha256)
@@ -65,7 +73,6 @@ def check(a):
         from .arm import Arm
         if build_of(Arm(a.arm).sha256) != build: print('Note: the ARM and DSP files are not a known pair.')
     print('DSP file: %s' % (claims.BUILDS[build][0] if build else 'not a build that the documentation is based on'))
-    selected = [c for c in claims.load() if not a.only or any(w in c.name for w in a.only)]
     work = [c for c in selected if a.arm or not c.needs_arm]
     with ProcessPoolExecutor(min(a.jobs, len(work) or 1), initializer=_open, initargs=(a.dsp, a.arm, module)) as pool:
         results = {r[0]: r[1:] for r in pool.map(_run, [c.name for c in work])}
@@ -175,7 +182,7 @@ def main():
         if 'module' in extra:
             p.add_argument('--module', required='module!' in extra, metavar='FOLDER',
                            help='folder of a Ghidra module for the C28x' + ('' if 'module!' in extra else ': run the checks with it instead'))
-        if 'only' in extra: p.add_argument('--only', nargs='+', metavar='NAME', help='only checks whose name contains one of these')
+        if 'only' in extra: p.add_argument('--only', nargs='+', metavar='WORD', help='only checks with one of these words in their name')
         if 'samples' in extra: p.add_argument('--samples', type=int, default=12, help='random states per instruction (default 12)')
         if 'jobs' in extra: p.add_argument('--jobs', type=int, default=cores, help='processes to use (default %d)' % cores)
         if 'verbose' in extra: p.add_argument('-v', '--verbose', action='store_true', help='show all values')

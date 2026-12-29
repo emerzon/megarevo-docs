@@ -53,7 +53,7 @@ All of them are corrected. None had changed a documented result: the 123 test ru
 
 ## What this doesn't prove
 
-- **The questions can still be wrong.** All three emulators run the same checks. If a check sets up an unrealistic situation, or calls the wrong routine, they all agree on the same wrong answer. When the checks were rewritten for this repository, a few statements in the documentation turned out to be incomplete or wrong for that reason, although the emulator had been right.
+- **The questions can still be wrong.** All three emulators run the same checks. If a check sets up an unrealistic situation, or calls the wrong routine, they all agree on the same wrong answer. When the checks were rewritten for this repository, a few statements in the documentation turned out to be incomplete or wrong for that reason, although the emulator had been right. They have been corrected.
 - **None of this was compared with a real chip.**
 - **Some parts are shared.** All three use the same file reader and the same basic arithmetic. The modules leave the sine and cosine, and the handling of special values in some instructions, to the program that uses them. Those come from this project, written from TI's manuals.
 - **Some results are undefined.** TI doesn't say what the conversions `F32TOI16`, `F32TOI16R`, `F32TOI32` and `F32TOUI32` return for a number that doesn't fit, or `FRACF32` for infinity. Such cases were left out.
