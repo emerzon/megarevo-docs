@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "megarevo-firmware-tools"
+version = "0.1.0"
+description = "Runs parts of the firmware of Megarevo LNA inverters on a PC, to find out what they really do"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = ["pyelftools>=0.31", "unicorn>=2.0"]
+
+[project.optional-dependencies]
+compare = ["pypcode>=4.1"]                    # needs Python 3.12
+
+[project.urls]
+Documentation = "https://github.com/emerzon/megarevo-docs"
+
+[project.scripts]
+megarevo-fw = "megarevo_fw.cli:main"
+
+[tool.setuptools]
+packages = ["megarevo_fw", "megarevo_fw.c28x", "megarevo_fw.claims"]
