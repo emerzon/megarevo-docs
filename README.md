@@ -11,7 +11,7 @@ The parameter names are the ones shown in the SolarMan app, in Remote Control or
 > - Write down or export your current values before you start. SolarMan can export them to a spreadsheet.
 > - Never copy a full set of values from another inverter. Some of them depend on the hardware.
 
-**Reference tables:** [factory defaults for each grid standard](docs/grid-standard-defaults.md) · [Modbus registers for the settings](docs/modbus-registers.md)
+**Reference tables:** [factory defaults for each grid standard](docs/grid-standard-defaults.md) · [Modbus registers for the settings](docs/modbus-registers.md) · [firmware changelog](docs/firmware-changelog.md)
 
 ## Table of Contents
 
@@ -156,7 +156,7 @@ After a firmware update, forum users recommend a full shutdown: switch off solar
 
 | Setting | Range | Default | What it does |
 | --- | --- | --- | --- |
-| CT/Meter | CT, Meter | CT | Whether grid power is measured by the current transformers or by an external meter on RS485. Megarevo's protocol lists CHINT and ACREL meters. Build 20240428 only accepts *CT* |
+| CT/Meter | CT, Meter | CT | Whether grid power is measured by the current transformers or by an external meter on RS485. Megarevo's protocol lists CHINT and ACREL meters. Build 20240428 only accepts *CT*. The December 2024 build adds meters |
 
 ## 3. Battery Settings - Normal
 
@@ -570,11 +570,13 @@ Six time slots a day, each with its own target. They work only when **Advance Wo
 | Slot1–6 Power | 0–30000 W | 8000 W | Most power used to charge or discharge the battery in this slot |
 | Slot1–6 Bat Soc (Lithium) | 0–100 % | 50 % | Target charge. Above it the battery may discharge, below it the battery charges |
 | Slot1–6 Grid Charge Enable | on/off | Off | Lets the grid charge the battery up to the target. **Grid Charge Enable in section 26 must be on too** |
-| ⚠️ Slot1–6 Sell Enable | on/off | Off | In Sell First mode, lets the battery export down to the target |
+| ⚠️ Slot1–6 Sell Enable | on/off | Off | In Sell First mode, lets the battery export down to the target. **Needs the December 2024 build or newer**, see below |
 
 Default slots: 00:00–05:00, 05:00–08:00, 08:00–10:00, 10:00–15:00, 15:00–18:00 and 18:00–23:59.
 
-- ⚠️ **No slot may cross midnight.** In build 20240428, a single slot whose stop time is earlier than its start time switches off the **whole** schedule, without a warning. The example in the SK-8LNA-A manual has such a slot (20:00 to 01:00). Split it into 20:00–23:59 and 00:00–01:00.
+**Slot Sell Enable depends on the firmware.** In build 20240428, the inverter uses the same setting for *generator charging*, so the app's switch most likely has no effect on selling. From the December 2024 build on, it does. ⚠️ Turn these switches off before you update, or the battery may start selling afterwards.
+
+- ⚠️ **No slot may cross midnight.** A single slot whose stop time is earlier than its start time switches off the **whole** schedule, without a warning. This happens in both build 20240428 and the December 2024 build. The example in the SK-8LNA-A manual has such a slot (20:00 to 01:00). Split it into 20:00–23:59 and 00:00–01:00.
 - **Cover the whole day.** The documents disagree about what happens outside the slots: one says the battery does not discharge, another says the inverter runs in Self Consume.
 - Slots you don't need can stay at 00:00–00:00. The newer LNA manual says slot 1 must not be left that way.
 - If slots overlap, the one with the lowest number applies.
@@ -604,11 +606,12 @@ For solar panels with their own inverters (microinverters or a string inverter) 
 
 | Setting | Range | Default | What it does |
 | --- | --- | --- | --- |
-| AC Couple ConnectTerminal | Disable, Load2, Gen | Disable | Where the other solar inverter is connected. The LNA manual uses the generator port. Build 20240428 accepts only *Disable* and *Load2*, so *Gen* may need newer firmware |
+| AC Couple ConnectTerminal | Disable, Load2, Gen | Disable | Where the other solar inverter is connected. The LNA manual uses the generator port. In build 20240428, *Gen* can be chosen on the inverter's screen, but the app's setting only accepts *Disable* and *Load2* |
 | AC Couple Trip SOC | 0–100 % | 90 % | During an outage, the other solar inverter is switched off above this charge, so the battery isn't overcharged. It returns when the charge has dropped by 10 points |
 | AC Couple Response Coefficient | 1–100 | 60 | How quickly the inverter steps the frequency to control the other inverter. Lower it if the solar inverter keeps dropping out |
 | AC Couple Trip Frequency | 40–70 Hz | 65 Hz | The frequency used to switch the other inverter off |
 
+- **You may need newer firmware.** The DSP in build 20240428 stores these settings, but no control routine for them was found in it. The December 2024 build has one. Test AC coupling before you rely on it.
 - These settings only act **during an outage**. With the grid present, the hybrid inverter can't control the other one, which may export freely.
 - The other inverter must reduce its power when the frequency rises. Check that it supports this.
 - You need a lithium battery.
@@ -652,7 +655,7 @@ Used with batteries that communicate over RS485. ⚠️ Take the voltages from y
 
 This screen is in newer app versions.
 
-> **⚠️ `Test Cmd3-Bit5` to `Test Cmd3-Bit10` switch off grid protection.** Megarevo's protocol V2.4 describes each one as disabling a level of voltage or frequency protection. Keep them all **off**. With them on, the inverter may stay connected to a grid that is dangerous or out of specification.
+> **⚠️ `Test Cmd3-Bit5` to `Test Cmd3-Bit10` switch off grid protection.** Megarevo's protocol V2.4 describes each one as disabling a level of voltage or frequency protection. Keep them all **off**. With them on, the inverter may stay connected to a grid that is dangerous or out of specification. No trace of them was found in the DSP firmware, so their real effect is unconfirmed.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -672,7 +675,7 @@ This screen is in newer app versions.
 | L2 Reverse connection | Off | Unconfirmed |
 | CT self check | Off | Lets the inverter check its current transformers |
 
-Build 20240428 supports only the first two. The December 2024 build supports the others.
+Build 20240428 accepts only the first two. The December 2024 build accepts them all.
 
 ## 35. Operational Modes (Custom)
 
@@ -699,7 +702,7 @@ These exist in the inverter, but may be missing from your app. Some are on the i
 | Setting | Default | What it does |
 | --- | --- | --- |
 | Time-of-use weekdays | Every day | Chooses the days on which the time slots apply, according to the protocol |
-| Slot generator charging | Off | Lets the generator charge the battery, for each time slot |
+| Slot generator charging | Off | Lets the generator charge the battery, for each time slot. In build 20240428 only: later builds use the same setting for [selling per slot](#29-advanced-work-mode---time-slot) |
 | Grid peak shaving power | 8000 W | Most power taken from the grid while peak shaving is active |
 | Grid peak shaving start / stop | 00:00 / 23:59 | Hours when peak shaving is active |
 | Grid selling current | About 35 A | Another export limit, as a current. The default matches the inverter's rating |
@@ -719,6 +722,8 @@ The inverter has two processors, and each has its own firmware file:
 | `.axf` | ARM (STM32F103) | Screen, app, Modbus and stored settings |
 | `.out` | TI DSP (TMS320F280049) | Power conversion and grid monitoring |
 
+- **To see your version**, open USER > INQUIRE > FIRMWARE on the inverter's screen and read the last line. `240131 130336` is build 20240428. The `V1.03.06` and `V1.04.06` above it are certification versions, which stay the same after an update.
+- See the [firmware changelog](docs/firmware-changelog.md) for what changed between April and December 2024.
 - Install the ARM and DSP files that belong together.
 - Updates often come without a changelog. A forum member keeps an [archive of firmware, manuals and notes](https://www.dth.net/solar/megarevo/). It is a private website and may go offline.
 - In that archive, the build of 2024-03-01 is described as the most stable. The build of 2024-12-05 has a warning not to use it, after reports of shutdowns with an over-power message.
@@ -731,6 +736,8 @@ Help with these is welcome, ideally with a manual page or a test on a real inver
 
 - All of section 28 (G2 and H3 modes) and section 32 (Battery Energy Management).
 - `Test Cmd2-Bit3`, `L2 Reverse connection` and `GEN Stop2 SOC`.
+- Whether `Test Cmd3-Bit5` to `Bit10` really switch off protection.
+- How well AC coupling works in build 20240428.
 - The units and effect of the settings in section 25.
 - Which sign of Power Factor is leading, and what Reactive Power is a percentage of.
 - What the inverter does outside the time slots in section 29.
@@ -773,6 +780,7 @@ Help with these is welcome, ideally with a manual page or a test on a real inver
 **Firmware**
 
 - ARM images `hybrid_appLNAV1.03.24B01D31_20240401.axf` (build 20240428) and `N3Hbw_24A26.axf` (December 2024), for defaults, write limits and setting names
+- The matching DSP images, for the [firmware changelog](docs/firmware-changelog.md)
 
 **DIY Solar Forum**
 

@@ -10,7 +10,7 @@ Register addresses behind the settings in the [main parameter guide](../README.m
 - Read with function `0x03`. Single writes use `0x06`; the clock and time windows also accept `0x10`.
 - A SolarMan Wi-Fi logger can relay the same registers over the network, for example with [pysolarmanv5](https://github.com/jmccrohan/pysolarmanv5). For live readings such as power and SOC (`0x3100` and up), see the [ha-solarman definition](https://github.com/davidrapan/ha-solarman/blob/main/custom_components/solarman/inverter_definitions/megarevo_r-3h.yaml).
 
-Raw ranges are the write limits in firmware build 20240428, and factory values are for an 8 kW LNA model. Other models and builds differ, especially in battery voltages and currents.
+Raw ranges are the write limits in firmware build 20240428, and factory values are for an 8 kW LNA model. Other models and builds differ, especially in battery voltages and currents. For registers that changed in the December 2024 build, and for remote on/off, see the [firmware changelog](firmware-changelog.md#modbus-changes).
 
 ## Main settings (`0x3400`–`0x3498`)
 
@@ -108,7 +108,7 @@ Raw ranges are the write limits in firmware build 20240428, and factory values a
 | `0x345C` | Slot6 Power | 0–30000 | 1 W | 8000 | 8000 W |
 | `0x345D` | Slot6 Bat Soc | 0–100 | 1 % | 50 | 50 % |
 | `0x345E` | Slot Grid Charge Enable: bit 0 is slot 1, bit 5 is slot 6 | 0–32767 | — | 0 | — |
-| `0x345F` | Slot generator charge enable: bit 0 is slot 1, bit 5 is slot 6 | 0–32767 | — | 0 | — |
+| `0x345F` | Per slot, bit 0 is slot 1 and bit 5 is slot 6. Build 20240428: generator charging. December 2024: Slot Sell Enable | 0–32767 | — | 0 | — |
 | `0x3460` | RS485 battery: cold-weather charge reduction, lower end | -100 to 100 | 1 °C | 0 | 0 °C |
 | `0x3461` | RS485 battery: cold-weather charge reduction, upper end | -100 to 100 | 1 °C | 10 | 10 °C |
 | `0x3462` | RS485 battery: hot-weather charge reduction, lower end | -100 to 100 | 1 °C | 45 | 45 °C |
@@ -293,7 +293,7 @@ The factory value 1136 (`0x0470`) means bits 4, 5, 6 and 10 are on.
 
 ### Function word 3 (`0x3495`)
 
-Bits 5–10 follow Megarevo's protocol V2.4. Build 20240428 only accepts values 0–3 here, so it only supports bits 0 and 1. The December 2024 build accepts all of them.
+Bits 5–10 follow Megarevo's protocol V2.4. Build 20240428 only accepts values 0–3 here, so it only supports bits 0 and 1. The December 2024 build accepts all of them. No matching names were found in the DSP firmware, so the effect of bits 5–10 is unconfirmed.
 
 | Bit | App name | Effect when 1 |
 | --- | --- | --- |
