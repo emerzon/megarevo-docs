@@ -12,21 +12,23 @@ Register addresses behind the settings in the [main parameter guide](../README.m
 
 Raw ranges are the write limits in firmware build 20240428, and factory values are for an 8 kW LNA model. Other models and builds differ, especially in battery voltages and currents. For registers that changed in the December 2024 build, and for remote on/off, see the [firmware changelog](firmware-changelog.md#modbus-changes).
 
+Writing the value that is already set saves nothing. Any change is saved to a memory chip that wears out, so [don't change settings every few seconds](firmware-behavior.md#saving-settings-over-modbus). *No effect* below means that the LNA firmware of both 2024 builds ignores the setting, unless a build is named. [Details](firmware-behavior.md#settings-that-do-nothing)
+
 ## Main settings (`0x3400`–`0x3498`)
 
 | Register | Setting | Raw range | Unit per count | Factory raw value | Value |
 | --- | --- | --- | --- | --- | --- |
-| `0x3400` | Work Mode: 0 Self Consume, 1 Peak Shift, 2 Bat Priority, 3 Forced Off-grid | 0–3 | — | 0 | — |
+| `0x3400` | Work Mode: 0 Self Consume, 1 Peak Shift, 2 Bat Priority, 3 Forced Off-grid (April only; December runs Self Consume instead) | 0–3 | — | 0 | — |
 | `0x3401` | Bat On-Grid DOD | 0–100 | 1 % | 80 | 80 % |
 | `0x3402` | Bat Charge Current | 1–210 | 1 A | 25 | 25 A |
 | `0x3403` | Grid Power Scale | 0–100 | 1 % | 100 | 100 % |
 | `0x3404` | Bat DisCharge Power Scale | 0–100 | 1 % | 100 | 100 % |
 | `0x3405` | Power Factor | -99 to 100 | 0.01 | 100 | 1.00 |
 | `0x3406` | Reactive Power | -65 to 65 | 1 % | 0 | 0 % |
-| `0x3407` | Vac Min | 900–2800 | 0.1 V | 1760 | 176.0 V |
-| `0x3408` | Vac Max | 900–2800 | 0.1 V | 2700 | 270.0 V |
-| `0x3409` | Fac Min | 4000–7000 | 0.01 Hz | 4200 | 42.00 Hz |
-| `0x340A` | Fac Max | 4000–7000 | 0.01 Hz | 6000 | 60.00 Hz |
+| `0x3407` | Vac Min, for custom standards and a running [generator](firmware-behavior.md#generator) | 900–2800 | 0.1 V | 1760 | 176.0 V |
+| `0x3408` | Vac Max, for custom standards and a running [generator](firmware-behavior.md#generator) | 900–2800 | 0.1 V | 2700 | 270.0 V |
+| `0x3409` | Fac Min, for custom standards and a running [generator](firmware-behavior.md#generator) | 4000–7000 | 0.01 Hz | 4200 | 42.00 Hz |
+| `0x340A` | Fac Max, for custom standards and a running [generator](firmware-behavior.md#generator) | 4000–7000 | 0.01 Hz | 6000 | 60.00 Hz |
 | `0x340B` | BMS Host: 1 CAN, 2 RS485 | 1–2 | — | 1 | — |
 | `0x340C` | Language: 5137 (`0x1411`) Chinese, 5154 (`0x1422`) English | 5137–5154 | — | — | — |
 | `0x340D` | Anti-reflux: 0 selling allowed, 1 not allowed (**inverse** of Sell Enable) | 0–1 | — | 0 | — |
@@ -59,10 +61,10 @@ Raw ranges are the write limits in firmware build 20240428, and factory values a
 | `0x3428` | Grid Selling Current | 0–550 | 0.1 A | 348 | 34.8 A |
 | `0x342A` | 485 Cell Max ChargeVoltage | 0–4000 | 0.001 V | 3650 | 3.650 V |
 | `0x342B` | 485 Cell Min ChargeVoltage | 0–4000 | 0.001 V | 2650 | 2.650 V |
-| `0x342C` | Lithium charge voltage, used without BMS communication | 0–32767 | 0.1 V | 530 | 53.0 V |
-| `0x342D` | Lithium discharge cut-off, used without BMS communication | 0–32767 | 0.1 V | 448 | 44.8 V |
-| `0x342E` | Lithium over-voltage protection, used without BMS communication | 0–32767 | 0.1 V | 580 | 58.0 V |
-| `0x342F` | Lithium capacity, used without BMS communication | 0–32767 | 1 Ah | 100 | 100 Ah |
+| `0x342C` | Lithium charge voltage, meant for use without BMS communication (no effect) | 0–32767 | 0.1 V | 530 | 53.0 V |
+| `0x342D` | Lithium discharge cut-off, meant for use without BMS communication (no effect) | 0–32767 | 0.1 V | 448 | 44.8 V |
+| `0x342E` | Lithium over-voltage protection, meant for use without BMS communication (no effect) | 0–32767 | 0.1 V | 580 | 58.0 V |
+| `0x342F` | Lithium capacity, meant for use without BMS communication (no effect) | 0–32767 | 1 Ah | 100 | 100 Ah |
 | `0x3430` | CT Ratio | 1000–30000 | 1 | 1000 | 1000 |
 | `0x3431` | GEN Start SOC | 0–100 | 1 % | 20 | 20 % |
 | `0x3432` | GEN Stop SOC | 0–100 | 1 % | 90 | 90 % |
@@ -116,10 +118,10 @@ Raw ranges are the write limits in firmware build 20240428, and factory values a
 | `0x3466` | Zero Export Power | -500 to 500 | 1 W | 0 | 0 W |
 | `0x3467` | AdvanMode Grid EodHyst | 0–100 | 1 % | 5 | 5 % |
 | `0x3469` | GEN Stop2 SOC (Day Time) | 0–100 | 1 % | 50 | 50 % |
-| `0x346A` | GEN Voltage Low | 0–3000 | 0.1 V | 2000 | 200.0 V |
-| `0x346B` | GEN Voltage High | 0–3000 | 0.1 V | 2600 | 260.0 V |
-| `0x346C` | GEN Frequency Low | 4000–7000 | 0.01 Hz | 4500 | 45.00 Hz |
-| `0x346D` | GEN Frequency High | 4000–7000 | 0.01 Hz | 5500 | 55.00 Hz |
+| `0x346A` | GEN Voltage Low (no effect) | 0–3000 | 0.1 V | 2000 | 200.0 V |
+| `0x346B` | GEN Voltage High (no effect) | 0–3000 | 0.1 V | 2600 | 260.0 V |
+| `0x346C` | GEN Frequency Low (no effect) | 4000–7000 | 0.01 Hz | 4500 | 45.00 Hz |
+| `0x346D` | GEN Frequency High (no effect) | 4000–7000 | 0.01 Hz | 5500 | 55.00 Hz |
 | `0x3470` | Lead-acid Bat Absorption V | 400–595 | 0.1 V | 560 | 56.0 V |
 | `0x3476` | Lead-acid on-grid discharge cut-off (probably Grid Support Volts) | 400–595 | 0.1 V | 440 | 44.0 V |
 | `0x3477` | Lead-acid discharge hysteresis (probably Eod Hyst) | 0–100 | 0.1 V | 20 | 2.0 V |
@@ -130,12 +132,12 @@ Raw ranges are the write limits in firmware build 20240428, and factory values a
 | `0x347E` | AC Couple ConnectTerminal: 0 disabled, 1 Load2, 2 Gen | 0–1 | — | 0 | — |
 | `0x347F` | AC Couple Trip SOC | 0–100 | 1 % | 90 | 90 % |
 | `0x3480` | AC Couple Response Coefficient | 1–100 | — | 60 | — |
-| `0x3481` | AC Couple Trip Frequency | 4000–7000 | 0.01 Hz | 6500 | 65.00 Hz |
+| `0x3481` | AC Couple Trip Frequency (no effect) | 4000–7000 | 0.01 Hz | 6500 | 65.00 Hz |
 | `0x3482` | CAN_BMSID | 0–32767 | — | 0 | — |
-| `0x3484` | GEN WarmupTime | 0–32767 | 1 s | 60 | 60 s |
-| `0x3485` | GEN Stop PowerRatio | 0–100 | 1 % | 0 | 0 % |
-| `0x3486` | GEN stop confirmation time (unit unclear) | 0–32767 | — | 60 | — |
-| `0x3487` | GEN StopTime (unit unclear) | 0–32767 | — | 60 | — |
+| `0x3484` | GEN WarmupTime (no effect) | 0–32767 | 1 s | 60 | 60 s |
+| `0x3485` | GEN Stop PowerRatio (no effect) | 0–100 | 1 % | 0 | 0 % |
+| `0x3486` | GEN stop confirmation time (no effect) | 0–32767 | 1 min | 60 | 60 min |
+| `0x3487` | GEN StopTime (no effect) | 0–32767 | 1 min | 60 | 60 min |
 | `0x348C` | AC charge power: most grid power used to charge the battery | 0–32767 | 1 W | 8000 | 8000 W |
 | `0x348D` | Slot1 Bat Volt (Lead-acid) | 400–595 | 0.1 V | 440 | 44.0 V |
 | `0x348E` | Slot2 Bat Volt (Lead-acid) | 400–595 | 0.1 V | 440 | 44.0 V |
@@ -144,10 +146,10 @@ Raw ranges are the write limits in firmware build 20240428, and factory values a
 | `0x3491` | Slot5 Bat Volt (Lead-acid) | 400–595 | 0.1 V | 440 | 44.0 V |
 | `0x3492` | Slot6 Bat Volt (Lead-acid) | 400–595 | 0.1 V | 440 | 44.0 V |
 | `0x3493` | OnGrid EodHyst | 0–100 | 1 % | 5 | 5 % |
-| `0x3494` | Grid peak shaving power | 0–30000 | 1 W | 8000 | 8000 W |
+| `0x3494` | Grid peak shaving power (no effect) | 0–30000 | 1 W | 8000 | 8000 W |
 | `0x3495` | [Function word 3](#function-word-3-0x3495) | 0–3 | — | 0 | — |
-| `0x3497` | Grid peak shaving start (HHMM) | 0–2359 | — | 0 | — |
-| `0x3498` | Grid peak shaving stop (HHMM) | 0–2359 | — | 2359 | — |
+| `0x3497` | Grid peak shaving start (HHMM, no effect) | 0–2359 | — | 0 | — |
+| `0x3498` | Grid peak shaving stop (HHMM, no effect) | 0–2359 | — | 2359 | — |
 
 Times are stored as HHMM in decimal, so 1530 is 15:30.
 
@@ -235,10 +237,10 @@ Factory values are for the US standard. For other standards see [factory default
 | `0x223C` | PQ_Q1' | -450 to 450 | 0.001 | 0 | 0.000 |
 | `0x223D` | PQ_Q2' | -450 to 450 | 0.001 | 0 | 0.000 |
 | `0x223E` | PQ_Q3' | -450 to 450 | 0.001 | 440 | 0.440 |
-| `0x231C` | lockinPwr | 0–32767 | 0.1 % | 200 | 20.0 % |
-| `0x231D` | lockoutPwr | 0–32767 | 0.1 % | 50 | 5.0 % |
+| `0x231C` | lockinPwr (no effect) | 0–32767 | 0.1 % | 200 | 20.0 % |
+| `0x231D` | lockoutPwr (no effect) | 0–32767 | 0.1 % | 50 | 5.0 % |
 | `0x231E` | PQ_response_time | 0–32767 | 0.1 s | 100 | 10.0 s |
-| `0x231F` | Overfrequency recovery dead band | 0–32767 | 0.001 Hz | 100 | 0.100 Hz |
+| `0x231F` | Overfrequency recovery dead band (no effect) | 0–32767 | 0.001 Hz | 100 | 0.100 Hz |
 | `0x2320` | ReconnectFreqUp | 0–32767 | 0.01 Hz | 6010 | 60.10 Hz |
 | `0x2321` | ReconnectFreqLow | 0–32767 | 0.01 Hz | 5950 | 59.50 Hz |
 | `0x2322` | ReconnectVoltUp | 0–32767 | 0.1 % | 1050 | 105.0 % |
@@ -263,52 +265,54 @@ The factory value 1136 (`0x0470`) means bits 4, 5, 6 and 10 are on.
 | 4 | Active Island Enable | Anti-islanding on |
 | 5 | Leakage Current Detection Enable | On |
 | 6 | Insulation Detection Enable | On |
-| 7 | LVRT enable | On |
-| 8 | HVRT enable | On |
-| 9 | CT inversely | CT direction reversed |
+| 7 | LVRT enable | No effect |
+| 8 | HVRT enable | No effect |
+| 9 | CT inversely | Direction of the L1 CT reversed. April: only with the single-phase setting |
 | 10 | home load enable | Home load metering on |
 | 11 | no bat func | Runs without a battery; battery-missing and BMS alarms suppressed |
-| 12 | BMS Aux manage | On |
+| 12 | BMS Aux manage | The inverter may switch the charging and discharging of an RS485 battery |
 | 13 | BatLowCap Standby | On |
-| 14 | Forced OffGrid | On (listed for three-phase models) |
+| 14 | Forced OffGrid | No effect (listed for three-phase models) |
 
 ### Function word 2 (`0x3445`)
 
 | Bit | App name | Effect when 1 |
 | --- | --- | --- |
-| 0 | Ban Fast Check of Grid Voltage | Fast check **off** |
-| 1 | 10Min Over Volt | On |
+| 0 | Ban Fast Check of Grid Voltage | Meant: fast check **off**. No effect |
+| 1 | 10Min Over Volt | No effect |
 | 2 | Grid Charge Enable | Grid may charge the battery |
-| 3 | Test Cmd2-Bit3 | Sources disagree: "MPPT small coefficient" (protocol) or peak shaving (firmware name) |
+| 3 | Test Cmd2-Bit3 | "MPPT small coefficient" (protocol) or test mode (DSP). No effect in the December build |
 | 4 | Time of Use Enable | On |
-| 5 | Test Cmd2-Bit5 | Scaling for a different current-sense resistor. Set by the firmware on units of 10 kW and up |
+| 5 | Test Cmd2-Bit5 | Scaling for a different current-sense resistor: doubles the measured load current. Set by the firmware on units of 10 kW and up |
 | 6 | Bat Priority | Battery charges before loads are supplied |
 | 7 | Charge Solar Only | Grid never charges the battery |
-| 8 | Test Cmd2-Bit8 | 2× overload |
+| 8 | Test Cmd2-Bit8 | Meant: 2× overload. No effect |
 | 9 | Test Cmd2-Bit9 | Independent L1/L2 regulation **off** |
 | 10 | Cancel Battery LV alarm | Low battery voltage alarm **off** |
-| 11 | DSP debug 485 | On LNA models: weak-grid mode |
-| 12 | — | Relay check while running |
-| 13 | — | PV charges the battery first |
+| 11 | DSP debug 485 | On LNA models meant as weak-grid mode. No effect |
+| 12 | — | Relay check while running **off** |
+| 13 | — | Sell First mode: solar charges the battery before it is exported |
 
 ### Function word 3 (`0x3495`)
 
-Bits 5–10 follow Megarevo's protocol V2.4. Build 20240428 only accepts values 0–3 here, so it only supports bits 0 and 1. The December 2024 build accepts all of them. No matching names were found in the DSP firmware, so the effect of bits 5–10 is unconfirmed.
+Build 20240428 only accepts values 0–3 here. The December 2024 build accepts all bits, but doesn't pass bits 4 to 10 on to the DSP, so they do nothing. Leave bits 5 to 10 at 0 anyway: according to Megarevo's protocol V2.4 they switch off grid protection, and another build may do that.
 
 | Bit | App name | Effect when 1 |
 | --- | --- | --- |
-| 0 | Grid Peak Shaving Enable | On |
-| 1 | Generator ramp Enable | On |
+| 0 | Grid Peak Shaving Enable | No effect |
+| 1 | Generator ramp Enable | On. April: no effect |
+| 2 | Test Cmd3-Bit2 | Gradual increase of the generator's charge current **off** |
 | 3 | Off Grid Display Abnormal | Show grid faults while off-grid |
-| 4 | Cei Eps Mutex | CEI and EPS functions exclude each other |
-| 5 | Test Cmd3-Bit5 | Level 1 voltage protection **off** |
-| 6 | Test Cmd3-Bit6 | Level 2 voltage protection **off** |
-| 7 | Test Cmd3-Bit7 | Level 3 voltage protection **off** |
-| 8 | Test Cmd3-Bit8 | Level 1 frequency protection **off** |
-| 9 | Test Cmd3-Bit9 | Level 2 frequency protection **off** |
-| 10 | Test Cmd3-Bit10 | Level 3 frequency protection **off** |
-| 12 | 208V 3Ph wiring check Prohibited | Wiring check **off** |
-| 13 | L2 Reverse connection | Not documented |
+| 4 | Cei Eps Mutex | Meant: CEI and EPS functions exclude each other. No effect |
+| 5 | Test Cmd3-Bit5 | Meant: level 1 voltage protection **off**. No effect |
+| 6 | Test Cmd3-Bit6 | Meant: level 2 voltage protection **off**. No effect |
+| 7 | Test Cmd3-Bit7 | Meant: level 3 voltage protection **off**. No effect |
+| 8 | Test Cmd3-Bit8 | Meant: level 1 frequency protection **off**. No effect |
+| 9 | Test Cmd3-Bit9 | Meant: level 2 frequency protection **off**. No effect |
+| 10 | Test Cmd3-Bit10 | Meant: level 3 frequency protection **off**. No effect |
+| 11 | Test Cmd3-Bit11 | Corrects the phase order of 208 V systems |
+| 12 | 208V 3Ph wiring check Prohibited | Meant: wiring check **off**. No effect |
+| 13 | L2 Reverse connection | Direction of the L2 CT reversed |
 | 14 | CT self check | On |
 
 ### Generator control word (`0x3436`)
@@ -320,7 +324,7 @@ Bits 5–10 follow Megarevo's protocol V2.4. Build 20240428 only accepts values 
 | 2 | GEN Auto Start | On |
 | 3 | GEN Manual Start / GEN Manual On | Manual mode |
 | 4 | GEN Manual CMD | Generator told to run |
-| 5 | GEN Connect to Grid Input | Generator is wired to the grid port |
+| 5 | GEN Connect to Grid Input | Generator is wired to the grid port. ⚠️ Replaces the grid standard's limits with `0x3407`–`0x340A`, even if bit 0 is off |
 | 6 | — | Where generator power is displayed |
 | 7 | — | Generator input used as a second load output |
 
@@ -340,4 +344,5 @@ The factory value 4 means only the common battery is on.
 ## Sources
 
 - Addresses, write limits and factory values: ARM firmware image `hybrid_appLNAV1.03.24B01D31_20240401.axf` (build 20240428), compared with `N3Hbw_24A26.axf` (December 2024).
+- What the settings do: the code of both processors, see [what the firmware really does](firmware-behavior.md#how-this-was-worked-out).
 - Names, units and bit meanings: Megarevo's "Hybrid Inverter Modbus Protocol V2.4", from the [dth.net archive](https://www.dth.net/solar/megarevo/manual/).

@@ -4,7 +4,7 @@ No official changelog was found for these builds, so this one was made by compar
 
 Back to the [main parameter guide](../README.md).
 
-> **⚠️ Think twice before installing the December 2024 build.** The owner of the [firmware archive](https://www.dth.net/solar/megarevo/) marks it "do not use", after reports of shutdowns with an over-power warning and trouble selling to the grid. Nothing in this comparison explains the shutdowns: the overload limits are the same in both builds. Update only if you need something listed here.
+> **⚠️ Think twice before installing the December 2024 build.** The owner of the [firmware archive](https://www.dth.net/solar/megarevo/) marks it "do not use", after reports of shutdowns with an over-power warning and trouble selling to the grid. Nothing in this comparison explains the shutdowns: the off-grid overload limits are the same in both builds. Update only if you need something listed here.
 
 ## Which version do you have?
 
@@ -20,7 +20,8 @@ The first number is the ARM version and the second is the DSP version, so `24013
 ## Before you update
 
 - ⚠️ **Turn off every *Slot Sell Enable* switch.** In the April build the same setting controls generator charging. After the update it lets the battery sell to the grid.
-- **To sell from the battery after the update**, you have to turn on the Sell switch of each slot. This is new, and it may be why some users found that selling stopped working.
+- **To sell from the battery after the update**, you have to turn on the Sell switch of each slot. In April every slot sells, so this may be why some users found that selling stopped working.
+- ⚠️ **If you use the *Forced Off-grid* work mode, plan for its loss.** The December build ignores it and connects to the grid.
 - **If a script or home-automation system switches the inverter on or off**, change it first. See [Modbus changes](#modbus-changes).
 - Write down your settings, and check [what a factory reset changes](../README.md#after-a-factory-reset-or-firmware-update).
 - Use the ARM and DSP files from the same package, and only the files for your type of screen.
@@ -30,13 +31,15 @@ The first number is the ARM version and the second is the DSP version, so `24013
 | Feature | Details |
 | --- | --- |
 | Selling per time slot | Each time slot has its own Sell switch. It replaces the generator charging switch for the slot |
-| AC coupling control | A new menu (*17: AC COUPLE*) and a control routine in the DSP. The April DSP receives the AC coupling settings, but has no routine for them that could be found |
+| AC coupling control | A new menu (*17: AC COUPLE*) and a control routine in the DSP. In April the settings don't reach the DSP, which has no code for them |
 | External AC-coupled inverter | New setting *Ext AC-C*, with the choices *None*, *CT+Meter* and *GTI+CT* |
 | External meter | *CT/METER* is now in the system menu, with CT, ACREL-L1 and ACREL-LNA |
 | CT self-check | *CT SELF CHECK* and *CT CHECK RESULT* in the maintenance menu, with a pass or fail result for each CT |
 | CT ratio on the screen | *CT Ratio* is now in the system menu |
 | Backup clock | If the clock chip stops, the inverter notices and keeps the time in software, so schedules keep running |
-| Function word 3 | The other switches in [Other Settings - 2](../README.md#34-other-settings---2) are accepted, including the ones that disable grid protection. No trace of those was found in the DSP, so whether they take effect is unconfirmed. Leave them off |
+| Function word 3 | The other switches in [Other Settings - 2](../README.md#34-other-settings---2) are accepted. Several of them don't do anything, including the ones meant to disable grid protection. Leave those off |
+| L2 current transformer | *L2 Reverse connection* reverses its direction in software. The April build can't do that |
+| Lead-acid cut-off on grid, generator ramp | *Grid Support Volts*, *Eod Hyst* and *Generator ramp Enable* now work. The April build ignores them |
 
 ## Changed
 
@@ -47,6 +50,15 @@ The first number is the ARM version and the second is the DSP version, so `24013
 | Grid Set after a factory reset | Single-phase | Split-phase |
 | Trip table for `CN` | Copy of the US table | Its own table |
 | Highest *Grid selling current* | 55 A | 70 A |
+| ⚠️ *Forced Off-grid* work mode | Works | Gone. The inverter runs in Self Consume and **stays on the grid** |
+| Selling in Sell First mode | Every time slot sells, down to its target | Only slots with the Sell switch on |
+| *CT inversely* | Works only with the single-phase setting | Reverses the L1 CT with every setting |
+| Insulation test of the solar wiring | When solar returns more than 2 hours after the last test | About every 45 days. The code intends 30 days, but receives a wrong value |
+| Solar voltage while exporting is allowed | No extra limit | Limited to 425 V, because of the same wrong value |
+| *Grid Over Load* warning, 8 kW models | At once above 105 % per leg | Above 150 % after 60 s, or 170 % after 20 s |
+| Leaving the grid (custom standards) or the generator when it is outside Vac/Fac Min/Max | After 7 cycles | After 50 cycles |
+| Frequency limits loaded by the app | `Custom` 42–58 Hz, `JPN` 48–65 Hz | `Custom` 45–55 Hz, `JPN` 55–65 Hz |
+| Highest discharge current of 12 kW models | 190 A | 210 A |
 
 ## Removed
 
@@ -58,7 +70,9 @@ The first number is the ARM version and the second is the DSP version, so `24013
 
 - ⚠️ **A time slot that crosses midnight still switches off the whole schedule.** Split it into two slots.
 - Trip and reconnect settings for the 18 [grid standard tables](grid-standard-defaults.md).
-- Overload limits.
+- Off-grid overload limits.
+- Most of the [settings that do nothing](firmware-behavior.md#settings-that-do-nothing).
+- A 60 Hz generator [still needs a higher *Fac Max*](firmware-behavior.md#generator).
 - The list of alarms and faults.
 
 ## Modbus changes
@@ -105,9 +119,9 @@ The first number is the ARM version and the second is the DSP version, so `24013
 
 **Removed registers:** `0x3200` to `0x3290` (RS485 battery cells and packs) and `0x5000` to `0x5009`.
 
-## DSP changes, by name only
+## Other DSP changes
 
-The DSP controls the power stage. Its code was not decompiled. This list only shows where functions and variables were added, removed or clearly changed in size, so the effect on the inverter's behaviour is **unconfirmed**.
+The DSP controls the power stage. [What the firmware really does](firmware-behavior.md) describes how both builds behave. The changes below were only found by comparing names, sizes and constants, so their effect is **unconfirmed**.
 
 - **Battery current limits** were largely rewritten, with new reductions for high AC and high load conditions.
 - **Generator control** has new handling for low frequency and high voltage, and adjusts the charge current. The lower voltage limit in its constants went from 84 V to 70 V per leg.
@@ -124,7 +138,9 @@ A package in the same archive, dated August 2025, contains newer files for LNA m
 - ARM: `hybrid_app_ARM_LNA_R1.03.06_V20325B00D8_HMI_20250514.axf`
 - DSP: `HybridInverter8KSNA_v1.4.14.B00D25fac_20250512.out`, one step after the December DSP
 
-By name only, that DSP adds an export limit, hardware protection for the battery stage and more peak shaving logic.
+By name only, that DSP adds an export limit and hardware protection for the battery stage. Running its code showed that grid peak shaving and the generator's own voltage and frequency limits now work.
+
+The ARM file contains no menus for the text screen, so a text-screen model would most likely show nothing.
 
 A technician on the forum [reported in June 2025](https://diysolarforum.com/threads/megarevo-rxlna-discussion.36290/post-1460173) that a bug can stop the two processors from talking to each other, which shows up as a grid relay or "cell out of balance" alarm. The fix has a release date around late May 2025 or later, so the December build should not have it.
 
@@ -132,9 +148,10 @@ A technician on the forum [reported in June 2025](https://diysolarforum.com/thre
 
 | Method | Used for |
 | --- | --- |
-| Running the firmware's own code in an emulator, for both builds | Time slots, factory reset, remote on/off and restart |
+| Running the ARM's code in an emulator, for both builds | Time slots, factory reset, remote on/off and restart, frequency limits |
+| Running the DSP's code in an emulator, for both builds | Selling, forced off-grid, CT direction, insulation test, overload, disconnection times, current limits |
 | Comparing tables, menus and names in the ARM files | Settings, defaults, registers, menus and alarms |
-| Reading decompiled ARM code | Backup clock |
-| Comparing names, sizes and constants in the DSP files | The DSP list and the overload limits |
+| Reading decompiled code | Backup clock, lead-acid cut-off, generator ramp |
+| Comparing names, sizes and constants in the DSP files | The list of other DSP changes |
 
 Nothing here was tested on a real inverter. Files compared: `hybrid_appLNAV1.03.24B01D31_20240401.axf` with `N3Hbw_24A26.axf`, and `HybridInverter8KSNA_v1.4.13.B03D36_20231212.out` with `N3H_24C05dsp.out`. The DSP part of the December version code comes from a forum user's screen after updating.

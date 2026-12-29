@@ -1,6 +1,6 @@
 # Factory defaults for each grid standard
 
-What the inverter loads when you pick a **Grid Standard**, read from the ARM firmware image `hybrid_appLNAV1.03.24B01D31_20240401.axf` (build 20240428). The tables below are unchanged in the December 2024 build (`N3Hbw_24A26.axf`), which also adds a separate table for `CN` that is not shown here.
+What the inverter loads when you pick a **Grid Standard**, read from the ARM firmware image `hybrid_appLNAV1.03.24B01D31_20240401.axf` (build 20240428). The tables below are unchanged in the December 2024 build (`N3Hbw_24A26.axf`), except for two frequency limits noted there. That build also adds a separate table for `CN`, which is not shown here.
 
 > **These are factory defaults, not advice.** Your utility or installer may have set other values, and other models or firmware builds can differ. Read the values on your own inverter before relying on this page, and do not change them without your utility's approval.
 
@@ -8,7 +8,9 @@ Back to the [main parameter guide](../README.md).
 
 ## Codes and what they load
 
-Choosing a standard overwrites the voltage and frequency limits, the start delay and the whole trip table, so set the standard first and adjust anything else afterwards.
+Choosing a standard overwrites the voltage and frequency limits, the start delay and the whole trip table, so set the standard first and adjust anything else afterwards. Choosing the one that is already selected changes nothing.
+
+⚠️ **These are the values the inverter stores, not always the ones it uses.** See [limits the inverter really uses](#limits-the-inverter-really-uses).
 
 | Code | App | Inverter menu | Meaning | Voltage limits | Frequency limits | Start delay | Trip table loaded |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -40,8 +42,12 @@ Choosing a standard overwrites the voltage and frequency limits, the start delay
 
 Notes:
 
-- **US (fallback):** this build has no table of its own for these codes and copies the US one into the trip registers. The DSP has built-in limits for some of these regions, and how it combines the two was not checked. Do not read the trip registers as the limits in force there.
-- **Code 9 (Thailand)** gets 57–63 Hz limits in this build, although its trip table is for a 50 Hz grid. This looks like a firmware mistake, so check the limits before using it.
+- **US (fallback):** this build has no table of its own for these codes and copies the US one into the trip registers. The DSP doesn't use them there, so do not read them as the limits in force.
+- **Code 9 (Thailand)** gets 57–63 Hz limits in this build, although its trip table is for a 50 Hz grid. This looks like a firmware mistake. The DSP uses its own 50 Hz limits for the grid, but [a running generator](firmware-behavior.md#generator) is checked against the stored ones.
+- **December 2024 build:** through the app, code 11 (`Custom`) loads 45.00–55.00 Hz and code 15 (`JPN`) loads 55.00–65.00 Hz. On the inverter's own screen, both load the values in the table.
+- **Code 10 (South Africa)** gets 57–63 Hz when you choose it on the inverter's screen, in both builds. The app loads the 47–53 Hz in the table. The DSP uses the trip table for the grid, so again this only matters for a generator.
+- **A factory reset** keeps the standard, but sets 176–270 V, 42.00–60.00 Hz and a start delay of 30 s, whatever the standard is.
+- **Start delay:** stored, but not used by the DSP. The reconnection time in the [reconnecting table](#reconnecting) is what counts.
 - **`JPN` in the SolarMan app** is code 15, which both the firmware menu and Megarevo's protocol call 60 Hz custom.
 - Megarevo's protocol V2.4 adds codes 25–32 (Ireland, Kuwait, Romania, France, Netherlands, Switzerland, Spain, Thailand MEA). Neither 2024 build checked here accepts them.
 
@@ -59,9 +65,35 @@ Only used when the Grid Standard is `US`.
 | 5 | HECO 2.0 | US: HECO 2.0 |
 | 6 | Puerto Rico | US: Puerto Rico |
 
-The first five classes load the same values in these builds. Whether the DSP treats the classes differently in other ways was not checked.
+The first five classes load the same values in these builds. The DSP never receives the class, so there is no other difference.
+
+## Limits the inverter really uses
+
+On **LNA models**, the DSP decides which limits apply on the grid. This was found by running the code of both processors for every code, and is the same in the April and December 2024 builds. It was not tested on a real inverter.
+
+| Standard | Limits in use | Can you change them? |
+| --- | --- | --- |
+| `US` | The trip settings below | Yes, in sections 12 and 13 of the guide |
+| `SA` | The trip settings below | Yes, in sections 12 and 13 |
+| `Custom`, `JPN` | Vac Min/Max and Fac Min/Max. Disconnects after 50 cycles outside them, or 7 cycles in the April build | Yes, in section 10 |
+| `AU` | 180–260 V, 47–52 Hz | No |
+| `AU-W`, `NZ` | 180–260 V, 45–52 Hz | No |
+| `UK` | 184–264 V, 47–52 Hz | No |
+| `PK` | 184–264 V, 47.5–51.5 Hz | No |
+| `KR` | 184–264 V, 55–65 Hz | No |
+| `PHI` | 150–280 V, 55–65 Hz | No |
+| `CN` | 150–280 V, 47–53 Hz | No |
+| `THAIL` | 198–240 V, 46.9–52.1 Hz | No |
+| ⚠️ `POL`, `EN50549`, `VDE4105`, `JM` | **150–280 V, 40–70 Hz** | No |
+| ⚠️ `ITA`, `SLO`, `CZE`, `SWE`, `HU`, `SK`, `AT`, `BE` | The ARM reports them to the DSP as `EN50549`: **150–280 V, 40–70 Hz** | No |
+
+⚠️ The limits in the last two rows are much wider than those grid codes allow, and changing the trip settings doesn't help. LNA models are made for North America. Don't use one on a European grid without your utility's approval.
+
+While a generator runs, [Vac Min/Max and Fac Min/Max apply](firmware-behavior.md#generator) with every standard.
 
 ## Voltage trip points
+
+On LNA models, only `US` and `SA` [use these](#limits-the-inverter-really-uses).
 
 Each cell is *threshold / clear time*: how far the voltage can go, and how long it may stay there before the inverter must disconnect. Thresholds are percentages of nominal voltage.
 
@@ -87,6 +119,8 @@ Each cell is *threshold / clear time*: how far the voltage can go, and how long 
 | SLO | 111.0% / 1.9 s | 115.0% / 0.10 s | 115.0% / 0.10 s | 85.0% / 1.9 s | 70.0% / 0.10 s | 70.0% / 0.10 s |
 
 ## Frequency trip points
+
+On LNA models, only `US` and `SA` [use these](#limits-the-inverter-really-uses).
 
 | Standard | HF1 | HF2 | HF3 | LF1 | LF2 | LF3 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -201,4 +235,4 @@ One set for all standards. Used only when Reactive Type is `QPWave`. Unprimed po
 
 ## How these values were obtained
 
-Megarevo ships the ARM image with its symbol names and debug information intact. The startup code was run in a CPU emulator to unpack the default tables, and the firmware's own routines were run once per code to see which table and limits each one loads. Units come from Megarevo's Modbus protocol V2.4 and were cross-checked against a parameter export from a working R10KLNA. No Megarevo code is reproduced here.
+Megarevo ships the ARM image with its symbol names and debug information intact. The startup code was run in a CPU emulator to unpack the default tables, and the firmware's own routines were run once per code to see which table and limits each one loads. To find the limits in use, the result was passed on to the DSP's code, which was run in an [emulator of its own](firmware-behavior.md#how-this-was-worked-out). Units come from Megarevo's Modbus protocol V2.4 and were cross-checked against a parameter export from a working R10KLNA. No Megarevo code is reproduced here.

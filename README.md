@@ -13,6 +13,8 @@ The parameter names are the ones shown in the SolarMan app, in Remote Control or
 
 **Reference tables:** [factory defaults for each grid standard](docs/grid-standard-defaults.md) · [Modbus registers for the settings](docs/modbus-registers.md) · [firmware changelog](docs/firmware-changelog.md)
 
+**From the firmware itself:** [what it really does, and which settings do nothing](docs/firmware-behavior.md) · [alarm messages and what triggers them](docs/alarms.md)
+
 ## Table of Contents
 
 **Start here:** [Which inverters this covers](#which-inverters-this-covers) · [Finding the settings](#finding-the-settings) · [Reading the tables](#reading-the-tables) · [How the operating modes fit together](#how-the-operating-modes-fit-together) · [After a factory reset or firmware update](#after-a-factory-reset-or-firmware-update)
@@ -92,6 +94,7 @@ Some menus ask for a password. The manuals give these defaults:
 - **Range** is what the app offers. One app serves every model, so the range is often wider than your inverter accepts.
 - **Default** is the factory value for an 8 kW LNA model in firmware build 20240428. Power defaults follow the inverter's rating.
 - **⚠️** marks a setting that can switch off a protection, damage equipment or export power unexpectedly.
+- **No effect** means that both 2024 builds for text-screen LNA models ignore the setting. This was found by reading and running their code, not by a test on a real inverter. [Details](docs/firmware-behavior.md#settings-that-do-nothing)
 - **Unconfirmed** means no manual, protocol document or firmware evidence was found. The description is an educated guess.
 
 ## How the operating modes fit together
@@ -110,13 +113,13 @@ If Advance Work Mode is *anything else*, **Work Mode is ignored**:
 
 | Advance Work Mode | Older name | Exports to the grid? | What it does |
 | --- | --- | --- | --- |
-| Sell First | | Always. Sell Enable is ignored | Sells surplus solar power. With time slots, it can sell battery power too |
+| Sell First | | Always. Sell Enable is ignored | Sells solar power, and battery power too if a time slot allows it. [Which comes first](docs/firmware-behavior.md#modes-and-time-slots), the battery or the grid, depends on the slot and the firmware build |
 | Limited Consumption (limit grid consumption) | `SFC SellEn` | Only if Sell Enable is on | Runs the home from solar and battery, measured by the CTs. The grid covers the first *CT Limit Power* watts |
 | Zero Export | `SFC SellDis` | No. Sell Enable is ignored | Same, but limits solar production to avoid export |
 
 Two things catch people out:
 
-- **Turn on Time of Use when you use an Advance Work Mode.** With it off, Megarevo's manual says the battery always charges first and does not discharge while the grid is connected.
+- **Turn on Time of Use when you use an Advance Work Mode.** With it off, the battery charges first and does not discharge while the grid is connected. Megarevo's manual says so, and the firmware does the same. This also applies at times that no slot covers.
 - ⚠️ **Zero export is not guaranteed.** The SK-8LNA-A and EG4 manuals say some power may still reach the grid, especially during surges. If your agreement forbids any export, don't rely on this setting alone.
 
 ## After a factory reset or firmware update
@@ -125,7 +128,7 @@ A factory reset keeps the Grid Standard but changes other settings. Check these 
 
 - ⚠️ **Grid Set** ([section 8](#8-grid-settings---normal)). Build 20240428 resets it to *single-phase*, which is wrong for a 120/240 V home. The December 2024 build resets it to split-phase.
 - **Bat Charge Current** ([section 3](#3-battery-settings---normal)) goes back to 25 A, which makes charging very slow.
-- **GEN Frequency Low/High** ([section 24](#24-generator-set)) go back to 45–55 Hz, which excludes a 60 Hz generator.
+- **Fac Max** ([section 10](#10-grid-settings---custom-when-grid-standardcustom)) goes back to 60.00 Hz, which [shuts out a 60 Hz generator](#24-generator-set).
 - **CT Ratio** ([section 1](#1-basic-settings)) goes back to 1000.
 
 After a firmware update, forum users recommend a full shutdown: switch off solar, grid and battery, wait until the lights on the control board go out, then start again.
@@ -149,8 +152,10 @@ After a firmware update, forum users recommend a full shutdown: switch off solar
 
 - *Independent*: each solar input has its own string. This is the normal choice.
 - *Parallel*: all inputs are wired to the same string or array, and the inverter treats them as one. Setting *Independent* with parallel wiring makes the inputs share power unevenly.
-- *Two pairs* (`2PARAL` on screen, `PV2+2` in the protocol, LNA only): inputs work in two parallel pairs. Which inputs form a pair is unconfirmed; 1+2 and 3+4 is likely.
+- *Two pairs* (`2PARAL` on screen, `PV2+2` in the protocol, LNA only): inputs work in two parallel pairs, 1+2 and 3+4.
 - *CV*: for a constant-voltage source instead of solar panels.
+
+The firmware limits each solar input to 3600 W and 14 A, on every LNA size.
 
 ## 2. Basic Settings - 2
 
@@ -167,14 +172,14 @@ After a firmware update, forum users recommend a full shutdown: switch off solar
 | Bat Charge Current | 1–210 A | **25 A** | The most current used to charge the battery from solar and the grid. Raise it to suit your battery and model. Generator charging has its own limit in section 24 |
 | Bat DisCharge Power Scale | 0–100 % | 100 % | Limits battery discharge while on grid, as a percentage of the inverter's rating. At 0 % the battery is not used on grid |
 
-Largest battery currents, from the LNA manual:
+Largest battery currents. The manual and the firmware don't agree, so stay within the lower value:
 
-| Model | Charge | Discharge |
-| --- | --- | --- |
-| R5KLNA | 120 A | 120 A |
-| R6KLNA | 135 A | 135 A |
-| R7K6LNA, R8KLNA | 190 A | 190 A |
-| R10KLNA | 190 A | 210 A |
+| Model | Charge, manual | Discharge, manual | Charge and discharge, firmware |
+| --- | --- | --- | --- |
+| R5KLNA | 120 A | 120 A | 110 A |
+| R6KLNA | 135 A | 135 A | 170 A |
+| R7K6LNA, R8KLNA | 190 A | 190 A | 170 A. 190 A with an RS485 battery whose *485 BMS Version* is 1 |
+| R10KLNA | 190 A | 210 A | 190 A |
 
 ## 4. Battery Settings - Lithium
 
@@ -184,7 +189,7 @@ Largest battery currents, from the LNA manual:
 | Bat Off-Grid DOD | 10–100 % | 80 % | The same, during an outage |
 | OnGrid EodHyst | 0–100 % | 5 % | How far the battery must recharge before it may discharge again, on grid |
 | OffGrid EodHyst | 0–100 % | 20 % | The same, during an outage |
-| Wake Up Enable | on/off | Off | Tells a battery that has shut itself off to reconnect so it can be charged. Not all batteries support it. **Turn it off again once the battery is awake**, or it disturbs normal operation |
+| Wake Up Enable | on/off | Off | Tells a battery that has shut itself off to reconnect so it can be charged. Not all batteries support it. The first attempt comes after 1 to 2 minutes, the next ones an hour apart. **Turn it off again once the battery is awake**, or it disturbs normal operation |
 
 **DOD counts down from full.** It is the share you may *use*, not the charge that remains:
 
@@ -199,7 +204,7 @@ With an on-grid DOD of 80 % and a hysteresis of 5 %, the battery stops at 20 % S
 
 | Setting | Range | Default | What it does |
 | --- | --- | --- | --- |
-| CAN_BMSID | 0–30000 | 0 | Only needed for lithium batteries with certain CAN protocols. Leave it at 0 unless the battery supplier gives you a value |
+| CAN_BMSID | 0–30000 | 0 | Only needed for lithium batteries with certain CAN protocols. Leave it at 0 unless the battery supplier gives you a value. [What each value changes](docs/firmware-behavior.md#batteries-over-can) |
 
 ## 6. Battery Settings - Lead-Acid
 
@@ -249,7 +254,9 @@ In the 2024 builds checked here, only Heco 2.0 and Puerto Rico load different tr
 
 ## 10. Grid Settings - Custom (When Grid Standard=Custom)
 
-⚠️ These only take effect with a custom grid standard. Outside these limits the inverter reports a grid fault and disconnects.
+⚠️ For the utility grid, these only take effect with a custom grid standard. Outside these limits the inverter reports a grid fault and disconnects.
+
+**A running generator is checked against these limits with every grid standard.** See [section 24](#24-generator-set).
 
 | Setting | Range | Default | What it does |
 | --- | --- | --- | --- |
@@ -258,7 +265,9 @@ In the 2024 builds checked here, only Heco 2.0 and Puerto Rico load different tr
 | Fac Min | 40–70 Hz | 42 Hz | Lowest accepted grid frequency |
 | Fac Max | 40–70 Hz | 58 Hz | Highest accepted grid frequency |
 
-The defaults are the ones loaded by `Custom` (50 Hz). The 60 Hz custom option, shown as `JPN`, loads 180–280 V and 48–65 Hz. On split-phase models the voltage appears to be the 240 V between L1 and L2.
+The defaults are the ones that `Custom` (50 Hz) loads. The 60 Hz custom option, shown as `JPN`, loads 180–280 V and 48–65 Hz. In the December 2024 build, the app loads [slightly different frequencies](docs/grid-standard-defaults.md#codes-and-what-they-load). An inverter with factory settings, or after a factory reset, has 176–270 V and 42–60 Hz instead.
+
+On split-phase models the voltage is the 240 V between L1 and L2.
 
 ## 11. Grid Settings - Connect Parameters
 
@@ -296,6 +305,8 @@ At 0.33 % per second, output takes about five minutes to reach full power. A slo
 Small deviations are tolerated for longer and large ones for a very short time. Percentages are of the nominal voltage. Some app versions spell the time `CltTime`. The odd lower limit of 10 % for HV2 is also in Megarevo's protocol, so it is not a typing error here.
 
 Your utility may require other values, so expect yours to differ. [Defaults for the other standards](docs/grid-standard-defaults.md#voltage-trip-points)
+
+⚠️ **On LNA models, only the `US` and `SA` standards use these levels**, and those in section 13. With the other standards the inverter stores them, but applies [limits of its own](docs/grid-standard-defaults.md#limits-the-inverter-really-uses).
 
 ## 13. Grid Settings - Frequency Protect
 
@@ -340,7 +351,7 @@ Between the start and stop points, power falls in a straight line.
 | Fac Pwr LFDb | 0–2 Hz | 0.036 Hz | Low-frequency dead band |
 | Fac Pwr LFK | 1–200 %Pn/Hz | 40 %Pn/Hz | Change in power for each Hz below the dead band. Build 20240428 accepts up to 50 |
 | Fac Pwr LFRspTime | 0.05–30 s | 0.4 s | Response time for low frequency |
-| Overfrequency recovery dead band | 0–1 Hz | 0.1 Hz | How far the frequency must come back before full power is allowed again |
+| Overfrequency recovery dead band | 0–1 Hz | 0.1 Hz | Meant as how far the frequency must come back before full power is allowed again. No effect |
 
 ## 16. Grid Settings - Reactive Type
 
@@ -349,8 +360,8 @@ Between the start and stop points, power falls in a straight line.
 | Setting | Range | Default | What it does |
 | --- | --- | --- | --- |
 | Reactive Type | PowerFactor, ReactPower, QUWave, QPWave | PowerFactor | The control mode |
-| Power Factor | −1 to −0.8, 0.8 to 1 | 1.00 | Used in *PowerFactor* mode. The manuals write it as L0.80–L0.99 or C0.80–C1.00. Which sign is leading or lagging is unconfirmed |
-| Reactive Power | −65 to 65 | 0 | Used in *ReactPower* mode: a fixed amount of reactive power in percent. The documents don't say of what; the inverter's rating is the usual meaning |
+| Power Factor | −1 to −0.8, 0.8 to 1 | 1.00 | Used in *PowerFactor* mode. A positive value injects reactive power, a negative one absorbs it. The manuals write it as L0.80–L0.99 or C0.80–C1.00 |
+| Reactive Power | −65 to 65 | 0 | Used in *ReactPower* mode: a fixed amount of reactive power, in percent of the inverter's rating. Positive injects, negative absorbs |
 
 - *PowerFactor* keeps a constant power factor. At 1.00 there is no reactive power.
 - *ReactPower* keeps a constant amount of reactive power.
@@ -372,8 +383,8 @@ Between the start and stop points, power falls in a straight line.
 | Vac VarQ3 | 0–45 % | 0 % | Reactive power at V3, normally 0 |
 | Vac VarQ4 | 10–45 % | 44 % | Reactive power absorbed at V4 |
 | Var Var RspTime | 1–300 s | 0.5 s | Response time. The factory value is below the range the app offers |
-| lockinPwr | 0–100 % | 20 % | Active power above which the function starts |
-| lockoutPwr | 0–100 % | 5 % | Active power below which it stops |
+| lockinPwr | 0–100 % | 20 % | Meant as the active power above which the function starts. No effect |
+| lockoutPwr | 0–100 % | 5 % | Meant as the active power below which it stops. No effect |
 
 The voltages must rise from V1 to V4. Between two points the value changes in a straight line. Some app versions show 10–45 % for Q2 and Q3, but the inverter accepts 0.
 
@@ -403,7 +414,7 @@ The names and defaults match the IEEE 1547 watt-VAR curve, where the primed poin
 | LVRT enable | on/off | Off | Ride through short periods of low voltage |
 | HVRT enable | on/off | Off | Ride through short periods of high voltage |
 
-Many grid codes require both. Leave them as your installer set them. How long the inverter stays connected depends on the trip levels in section 12.
+Many grid codes require both. **On LNA models these switches have no effect in the 2024 builds.** How long the inverter stays connected depends on the trip levels in section 12. Still leave them as your installer set them, because other models and later builds may use them.
 
 ## 20. Grid Settings - Detection Protection
 
@@ -415,31 +426,33 @@ Many grid codes require both. Leave them as your installer set them. How long th
 | Leakage Current Detection Enable | on/off | On | Stops the inverter when current leaks to earth, which can mean damaged wiring or a shock hazard |
 | Insulation Detection Enable | on/off | On | Tests the insulation between the solar wiring and earth |
 
-**The insulation test runs once a day**, when the panels first see light. With the grid connected, the loads are switched to the grid during the test. **Without a grid, the backup output is off for about a minute**, so off-grid homes lose power briefly every morning. Some forum users turn the test off for that reason, and give up its protection.
+**How often the insulation test runs depends on the build.** Build 20240428 repeats it when solar returns more than 2 hours after the last test, so usually every morning. The December 2024 build repeats it only about every 45 days. With the grid connected, the loads are switched to the grid during the test. **Without a grid, the backup output is off for about a minute**, so off-grid homes with the April build lose power briefly every morning. Some forum users turn the test off for that reason, and give up its protection.
 
 ## 21. Other Settings
 
 | Setting | Range | Default | What it does |
 | --- | --- | --- | --- |
-| CT inversely | on/off | Off | Reverses the reading of current transformers that were fitted backwards. The arrow on each CT should point to the grid |
+| ⚠️ CT inversely | on/off | Off | Reverses the reading of the **L1** current transformer only. For L2, see *L2 Reverse connection* in [section 34](#34-other-settings---2). In build 20240428 it does nothing on split-phase systems, so turn the CT around by hand. The arrow on each CT should point to the grid |
 | Zero Export Power | −500 to 500 W | 0 | The grid power the inverter aims for. Positive values import a little all the time, which gives a margin against accidental export. Negative values export |
 | home load enable | on/off | On | Includes loads on the grid side of the inverter, such as the main panel, in the consumption figures. It changes the statistics and does not switch an output |
 | no bat func | on/off | Off | For running without a battery. Hides the "battery not connected" and BMS communication alarms |
-| BMS Aux manage | on/off | Off | Megarevo's protocol describes it as reducing charge power near the end of charging. A technician on the forum understands it as letting the inverter switch the BMS's charge and discharge |
+| BMS Aux manage | on/off | Off | For RS485 batteries. Lets the inverter tell the battery to switch off its discharging when it is low, and in the December 2024 build to allow charging again. Megarevo's protocol describes it differently, as reducing charge power near the end of charging |
 | BatLowCap Standby | on/off | Off | Puts the inverter in standby when the battery is low |
-| ⚠️ Forced OffGrid | on/off | Off | Runs the loads from solar and battery with the grid disconnected. See below |
+| ⚠️ Forced OffGrid | on/off | Off | Meant to run the loads from solar and battery with the grid disconnected. No effect, see below |
 | RSD Button En | on/off | On | Makes the inverter follow its ON/OFF (rapid shutdown) button. Releasing the button stops the inverter and cuts the 12 V supply to rapid-shutdown devices on the panels |
-| ARC Enable | on/off | Off | Arc-fault detection on the solar wiring. Electrical codes often require it for rooftop solar |
-| ⚠️ Ban Fast Check of Grid Voltage | on/off | Off | Turns **off** the fast check for abnormal grid voltage. Leave it off unless support asks for it |
-| 10Min Over Volt | on/off | Off | Also checks the 10-minute average voltage, as some European rules require |
-| Test Cmd2-Bit3 | on/off | Off | Sources disagree. Megarevo's protocol calls it "MPPT small coefficient" (solar tracking), the firmware calls it peak shaving. Leave it off |
-| ⚠️ Test Cmd2-Bit5 | on/off | Depends on model | Tells the inverter which current-sensing resistors it has. The firmware turns it **on for 10 kW models and larger** and leaves it off for smaller ones. The wrong setting makes the inverter misread its own current. Never change it |
-| ⚠️ Test Cmd2-Bit8 | on/off | Off | Allows 2× overload. Leave it off |
+| ⚠️ ARC Enable | on/off | Off | Asks an external arc-fault detector for its state. **No code was found that acts on the answer**, so [don't count on it](docs/firmware-behavior.md#arc-faults-and-failed-fans) if your electrical code requires arc-fault protection |
+| ⚠️ Ban Fast Check of Grid Voltage | on/off | Off | Meant to turn **off** the fast check for abnormal grid voltage. No effect. Leave it off |
+| 10Min Over Volt | on/off | Off | Meant to also check the 10-minute average voltage. No effect: the check is always on for `AU`, `AU-W` and `NZ`, and off for the other standards |
+| Test Cmd2-Bit3 | on/off | Off | Megarevo's protocol calls it "MPPT small coefficient" (solar tracking). The DSP calls it a test mode, and does nothing with it in the December 2024 build. Leave it off |
+| ⚠️ Test Cmd2-Bit5 | on/off | Depends on model | Tells the inverter which current-sensing resistors it has. The firmware turns it **on for 10 kW models and larger** and leaves it off for smaller ones. If it is wrongly on, the inverter measures twice the real load and reports *Over Load* at half of it. Never change it |
+| ⚠️ Test Cmd2-Bit8 | on/off | Off | Meant to allow 2× overload. No effect. Leave it off |
 | Test Cmd2-Bit9 | on/off | Off | Works backwards: **on stops** the inverter from regulating L1 and L2 separately |
 | ⚠️ Cancel Battery LV alarm | on/off | Off | Hides the low battery voltage alarm |
-| DSP debug 485 | on/off | Off | On LNA models this is **weak-grid mode**. On G2 models it is a debugging output |
+| DSP debug 485 | on/off | Off | On LNA models this is called weak-grid mode, and has no effect. On G2 models it is a debugging output |
 
-**Forced OffGrid.** On the SK-8LNA-A this is a fourth Work Mode called `FORC OFFGRID`. While the inverter runs normally, it stays disconnected from the grid and the loads run from solar and battery. If the inverter has a fault, it stops and the grid feeds the loads. Megarevo's protocol lists the app switch for three-phase models only, so it may do nothing on others.
+**Forced OffGrid.** On the SK-8LNA-A this is a fourth Work Mode called `FORC OFFGRID`. While the inverter runs normally, it stays disconnected from the grid and the loads run from solar and battery. If the inverter has a fault, it stops and the grid feeds the loads.
+
+⚠️ **This work mode only works in build 20240428.** The December 2024 build treats it as Self Consume, so the inverter **stays connected to the grid**. The app switch does nothing in either build. To disconnect from the grid, use the grid breaker.
 
 ## 22. Peakshift Settings
 
@@ -496,34 +509,34 @@ For two or more inverters working together.
 | GEN Auto Start | on/off | Off | The inverter starts and stops the generator through its two-wire contact (`DRYO_1A` and `DRYO_1B`) |
 | GEN Manual Start (`GEN Manual On`) | on/off | Off | Manual control. Use either this or Auto Start, never both |
 | GEN Manual CMD | on/off | Off | The run command in manual control |
-| GEN Connect to Grid Input | on/off | Off | Turn on if the generator is wired to the **grid** port instead of the generator port |
+| GEN Connect to Grid Input | on/off | Off | Turn on if the generator is wired to the **grid** port instead of the generator port. ⚠️ Otherwise leave it off: it replaces your grid standard's limits with those in [section 10](#10-grid-settings---custom-when-grid-standardcustom), even when GEN Enable is off |
 | GEN Start SOC (Lithium) | 0–100 % | 20 % | Auto Start starts the generator below this charge |
 | GEN Stop SOC (Lithium) | 0–100 % | 90 % | Auto Start stops it above this charge. Must be higher than the start value |
 | GEN Charges the Battery Current | 0–200 A | 30 A | Most charge current from the generator |
 | GEN Maximum Operating Time | 0–24 h | 10 h | Longest run per day. 24 h means no limit |
 | GEN Cooling Time | 0–24 h | 2 h | Rest time before the generator may start again |
 | GEN Power | 0–30000 W | 8000 W | The generator's rated power. Don't enter more than it can deliver |
-| GEN Stop2 SOC (Day Time) (Lithium) | 0–100 % | 50 % | Unconfirmed. By its name, a lower stop value for daytime, so solar can finish the charge |
-| ⚠️ GEN Voltage Low / High | 0–300 V | 200 V / 260 V | Accepted generator voltage |
-| ⚠️ GEN Frequency Low / High | 40–70 Hz | **45 Hz / 55 Hz** | Accepted generator frequency |
+| GEN Stop2 SOC (Day Time) (Lithium) | 0–100 % | 50 % | A lower stop value while solar is producing, so solar can finish the charge. Used only with an RS485 battery whose *485 BMS Version* is 1 |
+| GEN Voltage Low / High | 0–300 V | 200 V / 260 V | Meant as the accepted generator voltage. No effect, see below |
+| GEN Frequency Low / High | 40–70 Hz | 45 Hz / 55 Hz | Meant as the accepted generator frequency. No effect, see below |
 | GEN Start Volt (Lead-Acid) | 40–60 V | 44.0 V | Auto Start voltage for lead-acid batteries |
 | GEN Stop Volt (Lead-Acid) | 40–60 V | 54.0 V | Auto stop voltage for lead-acid batteries |
 
-- ⚠️ **For a 60 Hz generator, change the frequency limits**, for example to 57–63 Hz. The factory window of 45–55 Hz excludes 60 Hz.
-- The generator's voltage and frequency must also fit the grid standard and limits in sections 8 and 10.
+- ⚠️ **For a 60 Hz generator, raise *Fac Max* in [section 10](#10-grid-settings---custom-when-grid-standardcustom)**, for example Fac Min 57 Hz and Fac Max 63 Hz. The 2024 builds ignore the GEN limits above. They check a running generator against Vac Min/Max and Fac Min/Max, with every grid standard. The factory value of Fac Max is 60.00 Hz, and a generator at 60 Hz or more is refused. With the `US` standard, changing these four doesn't affect your grid protection. [Details](docs/firmware-behavior.md#generator)
+- Newer color-screen models do use the GEN limits. There, set those to 57–63 Hz as well.
 - The charge current needs power: 100 A into a 48 V battery takes more than 5 kW. One technician suggests charging with about half the generator's rated power.
 - If the generator stops by itself before the battery reaches the stop value, Auto Start does not try again. Set the start value again to re-arm it.
 
 ## 25. Generator Set - 2
 
-Megarevo's protocol marks these as "non-standard use", so many inverters ignore them.
+Megarevo's protocol marks these as "non-standard use". **LNA models with the 2024 builds ignore them:** the warm-up always takes 60 seconds, and the stop ratio is fixed at 100 %, which switches that function off.
 
 | Setting | Range | Default | What it does |
 | --- | --- | --- | --- |
 | GEN WarmupTime | 0–10000 s | 60 s | How long the generator warms up before it is loaded |
-| GEN Stop PowerRatio | 0–100 % | 0 % | Unconfirmed. By its name, stops the generator when it delivers less than this share of its power |
-| Function Voltage Max Protection (average value at 10 minutes) | 0–10000 min | | The label looks like an app mistake. In this position the inverter has a *generator stop confirmation time* |
-| GEN StopTime | 0–10000 min | | Generator stop time. The protocol gives minutes, but the stored default of 60 suggests seconds |
+| GEN Stop PowerRatio | 0–100 % | 0 % | Stops the generator when it delivers less than this share of *GEN Power* |
+| Function Voltage Max Protection (average value at 10 minutes) | 0–10000 min | 60 min | The label looks like an app mistake. In this position the inverter has a *generator stop confirmation time*: how long the power must stay below that share |
+| GEN StopTime | 0–10000 min | 60 min | How long the generator then stays off |
 
 ## 26. Advanced Work Mode - Normal (L1,H1,LNA)
 
@@ -542,9 +555,9 @@ Read [how the operating modes fit together](#how-the-operating-modes-fit-togethe
 
 | Setting | Range | Default | What it does |
 | --- | --- | --- | --- |
-| AdvanMode Grid EodHyst | 0–100 % | 5 % | A margin around the target charge in each time slot |
+| AdvanMode Grid EodHyst | 0–100 % | 5 % | A margin around the target charge, in time slots with Grid Charge on |
 
-With a slot target of 50 % and a margin of 5 %, the battery discharges above 55 %, charges below 45 %, and rests in between.
+With a slot target of 50 % and a margin of 5 %, the grid starts charging below 45 % and the battery starts discharging above 55 %. Both stop at 50 %. **In slots without Grid Charge the margin is ignored**, and the battery discharges whenever it is above 50 %.
 
 ## 28. Advanced Work Mode - Normal (G2,H3)
 
@@ -567,17 +580,17 @@ Six time slots a day, each with its own target. They work only when **Advance Wo
 | --- | --- | --- | --- |
 | Time of Use Enable | on/off | Off | Turns on the time slots |
 | Slot1–6 Start / Stop Time | time | See below | The slot's window |
-| Slot1–6 Power | 0–30000 W | 8000 W | Most power used to charge or discharge the battery in this slot |
+| Slot1–6 Power | 0–30000 W | 8000 W | Most power **taken from** the battery in this slot. At 0 W it doesn't discharge. Charging ignores this value, so limit it with *Bat Charge Current* |
 | Slot1–6 Bat Soc (Lithium) | 0–100 % | 50 % | Target charge. Above it the battery may discharge, below it the battery charges |
 | Slot1–6 Grid Charge Enable | on/off | Off | Lets the grid charge the battery up to the target. **Grid Charge Enable in section 26 must be on too** |
-| ⚠️ Slot1–6 Sell Enable | on/off | Off | In Sell First mode, lets the battery export down to the target. **Needs the December 2024 build or newer**, see below |
+| ⚠️ Slot1–6 Sell Enable | on/off | Off | In Sell First mode, exports before charging the battery, and uses battery power too, down to the target. **Needs the December 2024 build or newer**, see below |
 
 Default slots: 00:00–05:00, 05:00–08:00, 08:00–10:00, 10:00–15:00, 15:00–18:00 and 18:00–23:59.
 
-**Slot Sell Enable depends on the firmware.** In build 20240428, the inverter uses the same setting for *generator charging*, so the app's switch most likely has no effect on selling. From the December 2024 build on, it does. ⚠️ Turn these switches off before you update, or the battery may start selling afterwards.
+**Slot Sell Enable depends on the firmware.** In build 20240428, **every** slot sells in Sell First mode, down to its target. The inverter uses this switch for *generator charging* instead. From the December 2024 build on, only slots with the switch on sell. ⚠️ Turn these switches off before you update, or the battery may start selling afterwards.
 
 - ⚠️ **No slot may cross midnight.** A single slot whose stop time is earlier than its start time switches off the **whole** schedule, without a warning. This happens in both build 20240428 and the December 2024 build. The example in the SK-8LNA-A manual has such a slot (20:00 to 01:00). Split it into 20:00–23:59 and 00:00–01:00.
-- **Cover the whole day.** The documents disagree about what happens outside the slots: one says the battery does not discharge, another says the inverter runs in Self Consume.
+- **Cover the whole day.** At times that no slot covers, the battery charges from solar but doesn't discharge while the grid is connected.
 - Slots you don't need can stay at 00:00–00:00. The newer LNA manual says slot 1 must not be left that way.
 - If slots overlap, the one with the lowest number applies.
 
@@ -585,7 +598,7 @@ Default slots: 00:00–05:00, 05:00–08:00, 08:00–10:00, 10:00–15:00, 15:00
 
 | Slot | Time | Power | Target | Grid charge | Result |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 00:00–06:00 | 5000 W | 100 % | On | Charge from the grid at the cheap rate |
+| 1 | 00:00–06:00 | 8000 W | 100 % | On | Charge from the grid at the cheap rate, as fast as *Bat Charge Current* allows |
 | 2 | 06:00–11:00 | 8000 W | 100 % | Off | Keep the battery full, using solar only |
 | 3 | 11:00–16:00 | 8000 W | 100 % | Off | Same |
 | 4 | 16:00–21:00 | 8000 W | 20 % | Off | Run the home from the battery |
@@ -593,6 +606,8 @@ Default slots: 00:00–05:00, 05:00–08:00, 08:00–10:00, 10:00–15:00, 15:00
 | 6 | 22:30–23:59 | 8000 W | 20 % | Off | Same |
 
 Set Advance Work Mode to *limit grid consumption*, and turn on Grid Charge Enable and Time of Use Enable.
+
+**Do your panels produce more than the inverter can put out?** See [how to store only the solar power that would be lost](docs/firmware-behavior.md#storing-only-the-solar-power-that-would-be-lost).
 
 ## 30. Advanced Work Mode - Time Slot - 2
 
@@ -609,9 +624,9 @@ For solar panels with their own inverters (microinverters or a string inverter) 
 | AC Couple ConnectTerminal | Disable, Load2, Gen | Disable | Where the other solar inverter is connected. The LNA manual uses the generator port. In build 20240428, *Gen* can be chosen on the inverter's screen, but the app's setting only accepts *Disable* and *Load2* |
 | AC Couple Trip SOC | 0–100 % | 90 % | During an outage, the other solar inverter is switched off above this charge, so the battery isn't overcharged. It returns when the charge has dropped by 10 points |
 | AC Couple Response Coefficient | 1–100 | 60 | How quickly the inverter steps the frequency to control the other inverter. Lower it if the solar inverter keeps dropping out |
-| AC Couple Trip Frequency | 40–70 Hz | 65 Hz | The frequency used to switch the other inverter off |
+| AC Couple Trip Frequency | 40–70 Hz | 65 Hz | Meant as the frequency used to switch the other inverter off. No effect |
 
-- **You may need newer firmware.** The DSP in build 20240428 stores these settings, but no control routine for them was found in it. The December 2024 build has one. Test AC coupling before you rely on it.
+- **You may need newer firmware.** In build 20240428 these settings don't reach the DSP, which has no code for AC coupling. The December 2024 build has it. Test AC coupling before you rely on it.
 - These settings only act **during an outage**. With the grid present, the hybrid inverter can't control the other one, which may export freely.
 - The other inverter must reduce its power when the frequency rises. Check that it supports this.
 - You need a lithium battery.
@@ -620,22 +635,22 @@ For solar panels with their own inverters (microinverters or a string inverter) 
 
 ## 32. Battery Energy Management (Custom)
 
-"Custom model available" in the app means these only work on specially made models. No document describes them. The defaults come from the firmware, and the descriptions are **unconfirmed** and based on the names.
+"Custom model available" in the app means these only work on specially made models. No document describes them. The defaults and the notes about LNA models come from the firmware. Where there is no such note, the description is **unconfirmed** and based on the name.
 
-| Setting | Range | Default | What it probably does |
+| Setting | Range | Default | What it does |
 | --- | --- | --- | --- |
-| Grid Support SOC | 0–100 % | 10 % | Charge at which the battery stops discharging on grid |
-| Grid Chg End Soc | 0–100 % | 100 % | Charge at which charging from the grid stops |
-| Aux Load Soc On | 0–100 % | 0 % | Charge at which the auxiliary load output turns on |
-| Aux Load Soc Off | 0–100 % | 0 % | Charge at which it turns off |
-| Restar Soc | 0–100 % | 25 % | Charge needed to restart after a low-battery shutdown |
+| Grid Support SOC | 0–100 % | 10 % | By name, the charge at which the battery stops discharging on grid. No effect on LNA models |
+| Grid Chg End Soc | 0–100 % | 100 % | By name, the charge at which charging from the grid stops. No effect on LNA models |
+| Aux Load Soc On | 0–100 % | 0 % | LNA: the second load output turns on above this charge, with a lithium battery on CAN |
+| Aux Load Soc Off | 0–100 % | 0 % | LNA: it turns off below this charge |
+| Restar Soc | 0–100 % | 25 % | By name, the charge needed to restart after a low-battery shutdown. No effect on LNA models |
 | BatLowRecovere SOC | 0–100 % | | Charge at which the low-battery alarm clears |
 | BatLow Alarm SOC | 0–100 % | | Charge that triggers the low-battery alarm |
 | Discharge End SOC | 0–100 % | | Charge at which discharging stops |
-| Aux Load Vol On | 40–600 V | 44.0 V | Voltage at which the auxiliary load output turns on |
-| Aux Load Vol Off | 40–600 V | 40.0 V | Voltage at which it turns off |
-| Grid Support Volts | 40–600 V | 44.0 V | Lead-acid voltage at which discharging on grid stops |
-| Eod Hyst | 0–15 V | 2.0 V | Lead-acid voltage recovery needed before discharging again |
+| Aux Load Vol On | 40–600 V | 44.0 V | LNA with a lead-acid battery: the second load output turns on above this voltage |
+| Aux Load Vol Off | 40–600 V | 40.0 V | LNA with a lead-acid battery: it turns off below this voltage |
+| Grid Support Volts | 40–600 V | 44.0 V | Lead-acid voltage at which discharging on grid stops. LNA: from the December 2024 build on |
+| Eod Hyst | 0–15 V | 2.0 V | Lead-acid voltage recovery needed before discharging again. LNA: from the December 2024 build on |
 
 ## 33. Battery 485 Communication Parameter (Custom)
 
@@ -655,25 +670,25 @@ Used with batteries that communicate over RS485. ⚠️ Take the voltages from y
 
 This screen is in newer app versions.
 
-> **⚠️ `Test Cmd3-Bit5` to `Test Cmd3-Bit10` switch off grid protection.** Megarevo's protocol V2.4 describes each one as disabling a level of voltage or frequency protection. Keep them all **off**. With them on, the inverter may stay connected to a grid that is dangerous or out of specification. No trace of them was found in the DSP firmware, so their real effect is unconfirmed.
+> **⚠️ Keep `Test Cmd3-Bit5` to `Test Cmd3-Bit10` off.** Megarevo's protocol V2.4 describes each one as disabling a level of voltage or frequency protection. On LNA models they have no effect: build 20240428 doesn't accept them, and the December 2024 build doesn't pass them on to the DSP. Another model or a later build may use them, and then the inverter could stay connected to a dangerous grid.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| Grid Peak Shaving Enable | Off | Limits the power taken from the grid during set hours. See section 37 for the power and times |
-| Generator ramp Enable | Off | Loads the generator gradually |
-| Test Cmd3-Bit2 | Off | Reserved |
+| Grid Peak Shaving Enable | Off | Meant to limit the power taken from the grid during set hours. No effect in the 2024 builds. Newer color-screen models use it, with the power and times in section 37 |
+| Generator ramp Enable | Off | Loads the generator gradually. No effect in build 20240428 |
+| Test Cmd3-Bit2 | Off | Reserved in the protocol. The December 2024 DSP uses it to turn off the gradual increase of the generator's charge current |
 | Off Grid Display Abnormal | Off | Shows grid faults while running off-grid |
-| Cei Eps Mutex | Off | An interlock between the CEI function (CEI 0-21 is the Italian grid code) and the backup output |
-| ⚠️ Test Cmd3-Bit5 | Off | On disables level 1 **voltage** protection |
-| ⚠️ Test Cmd3-Bit6 | Off | On disables level 2 voltage protection |
-| ⚠️ Test Cmd3-Bit7 | Off | On disables level 3 voltage protection |
-| ⚠️ Test Cmd3-Bit8 | Off | On disables level 1 **frequency** protection |
-| ⚠️ Test Cmd3-Bit9 | Off | On disables level 2 frequency protection |
-| ⚠️ Test Cmd3-Bit10 | Off | On disables level 3 frequency protection |
-| Test Cmd3-Bit11 | Off | Reserved |
-| ⚠️ 208V 3Ph wiring check Prohibited | Off | Turns off the wiring check for 208 V three-phase systems |
-| L2 Reverse connection | Off | Unconfirmed |
-| CT self check | Off | Lets the inverter check its current transformers |
+| Cei Eps Mutex | Off | Meant as an interlock between the CEI function (CEI 0-21 is the Italian grid code) and the backup output. No effect |
+| ⚠️ Test Cmd3-Bit5 | Off | Meant to disable level 1 **voltage** protection. No effect, see above |
+| ⚠️ Test Cmd3-Bit6 | Off | Meant to disable level 2 voltage protection. No effect, see above |
+| ⚠️ Test Cmd3-Bit7 | Off | Meant to disable level 3 voltage protection. No effect, see above |
+| ⚠️ Test Cmd3-Bit8 | Off | Meant to disable level 1 **frequency** protection. No effect, see above |
+| ⚠️ Test Cmd3-Bit9 | Off | Meant to disable level 2 frequency protection. No effect, see above |
+| ⚠️ Test Cmd3-Bit10 | Off | Meant to disable level 3 frequency protection. No effect, see above |
+| Test Cmd3-Bit11 | Off | Reserved in the protocol. The December 2024 DSP uses it to correct the phase order of 208 V systems |
+| ⚠️ 208V 3Ph wiring check Prohibited | Off | Meant to turn off the wiring check for 208 V three-phase systems. No effect |
+| L2 Reverse connection | Off | Reverses the reading of the **L2** current transformer. For L1, use *CT inversely* in [section 21](#21-other-settings) |
+| CT self check | Off | Checks the direction of each current transformer, by charging the battery from the grid for about 10 seconds per CT |
 
 Build 20240428 accepts only the first two. The December 2024 build accepts them all.
 
@@ -682,10 +697,10 @@ Build 20240428 accepts only the first two. The December 2024 build accepts them 
 | Setting | Range | Default | What it does |
 | --- | --- | --- | --- |
 | Work Mode | As in section 1 | Self Consume | Same setting as in section 1 |
-| Grid Export Limit | 1–16000 W | The inverter's rating | Most power exported to the grid |
+| Grid Export Limit | 1–16000 W | The inverter's rating | Most power exported to the grid. When a slot sells, it also decides [how much solar goes to the battery](docs/firmware-behavior.md#storing-only-the-solar-power-that-would-be-lost) |
 | Export Options | | disable | Reserved in the protocol |
 
-The LNA manual says that when a selling current is also set, the lower of the two limits applies.
+When a selling current is also set, the lower of the two limits applies. The LNA manual says so, and the firmware does the same.
 
 ## 36. Remaining App Screens
 
@@ -703,10 +718,10 @@ These exist in the inverter, but may be missing from your app. Some are on the i
 | --- | --- | --- |
 | Time-of-use weekdays | Every day | Chooses the days on which the time slots apply, according to the protocol |
 | Slot generator charging | Off | Lets the generator charge the battery, for each time slot. In build 20240428 only: later builds use the same setting for [selling per slot](#29-advanced-work-mode---time-slot) |
-| Grid peak shaving power | 8000 W | Most power taken from the grid while peak shaving is active |
-| Grid peak shaving start / stop | 00:00 / 23:59 | Hours when peak shaving is active |
+| Grid peak shaving power | 8000 W | Most power taken from the grid while peak shaving is active. No effect in the 2024 builds |
+| Grid peak shaving start / stop | 00:00 / 23:59 | Hours when peak shaving is active. No effect in the 2024 builds |
 | Grid selling current | About 35 A | Another export limit, as a current. The default matches the inverter's rating |
-| AC charge power | 8000 W | Most grid power used to charge the battery |
+| AC charge power | 8000 W | Most grid power used to charge the battery. Build 20240428 ignores it. The December 2024 build uses it only with some RS485 batteries |
 | RS485 battery: cell voltage for reduced charging | 3.45 V | Charging slows when any cell goes above this |
 | RS485 battery: largest cell difference | 0.4 V | Allowed difference between the highest and lowest cell |
 | RS485 battery: temperature limits | 0, 10, 45 and 50 °C | Charging is reduced between 0 and 10 °C and between 45 and 50 °C |
@@ -723,25 +738,21 @@ The inverter has two processors, and each has its own firmware file:
 | `.out` | TI DSP (TMS320F280049) | Power conversion and grid monitoring |
 
 - **To see your version**, open USER > INQUIRE > FIRMWARE on the inverter's screen and read the last line. `240131 130336` is build 20240428. The `V1.03.06` and `V1.04.06` above it are certification versions, which stay the same after an update.
-- See the [firmware changelog](docs/firmware-changelog.md) for what changed between April and December 2024.
+- See the [firmware changelog](docs/firmware-changelog.md) for what changed between April and December 2024, and [what the firmware really does](docs/firmware-behavior.md) for how both builds behave.
 - Install the ARM and DSP files that belong together.
 - Updates often come without a changelog. A forum member keeps an [archive of firmware, manuals and notes](https://www.dth.net/solar/megarevo/). It is a private website and may go offline.
 - In that archive, the build of 2024-03-01 is described as the most stable. The build of 2024-12-05 has a warning not to use it, after reports of shutdowns with an over-power message.
-- ⚠️ A failed update or the wrong file can leave the inverter unusable. Files for color-screen models may not suit older ones. Read the [recovery notes](https://www.dth.net/solar/megarevo/firmware/8k/recover_from_failed_firmware_update.txt) before you start.
+- ⚠️ A failed update or the wrong file can leave the inverter unusable. Files for color-screen models contain no menus for the text screen, so an older model would most likely show nothing. Read the [recovery notes](https://www.dth.net/solar/megarevo/firmware/8k/recover_from_failed_firmware_update.txt) before you start.
 - After an update, go through [the checks above](#after-a-factory-reset-or-firmware-update).
 
 ## Still Unconfirmed
 
 Help with these is welcome, ideally with a manual page or a test on a real inverter:
 
-- All of section 28 (G2 and H3 modes) and section 32 (Battery Energy Management).
-- `Test Cmd2-Bit3`, `L2 Reverse connection` and `GEN Stop2 SOC`.
-- Whether `Test Cmd3-Bit5` to `Bit10` really switch off protection.
-- How well AC coupling works in build 20240428.
-- The units and effect of the settings in section 25.
-- Which sign of Power Factor is leading, and what Reactive Power is a percentage of.
-- What the inverter does outside the time slots in section 29.
-- How the DSP uses the trip settings for regions without a table of their own, such as `AU` and `NZ`.
+- Everything this guide takes [from the firmware](docs/firmware-behavior.md). None of it was tested on a real inverter.
+- All of section 28 (G2 and H3 modes), and the settings in section 32 without a note about LNA models.
+- How well AC coupling works in the December 2024 build.
+- What the battery type *DC Source* is for.
 - What `G2` stands for.
 
 ## Glossary
@@ -781,6 +792,7 @@ Help with these is welcome, ideally with a manual page or a test on a real inver
 
 - ARM images `hybrid_appLNAV1.03.24B01D31_20240401.axf` (build 20240428) and `N3Hbw_24A26.axf` (December 2024), for defaults, write limits and setting names
 - The matching DSP images, for the [firmware changelog](docs/firmware-changelog.md)
+- The code of both processors, decompiled and run in an emulator, for [what the firmware really does](docs/firmware-behavior.md), [the alarms](docs/alarms.md) and every *no effect* in this guide
 
 **DIY Solar Forum**
 
