@@ -126,7 +126,7 @@ Two things catch people out:
 
 A factory reset keeps the Grid Standard but changes other settings. Check these before you reconnect the grid:
 
-- ⚠️ **Grid Set** ([section 8](#8-grid-settings---normal)). Build 20240428 resets it to *single-phase*, which is wrong for a 120/240 V home. The December 2024 build resets it to split-phase.
+- ⚠️ **Grid Set** ([section 8](#8-grid-settings---normal)). Build 20240428 resets it to *single-phase*, which is wrong for a 120/240 V home. In the December 2024 build, a reset on the inverter's screen sets split-phase, and a reset in the app keeps your setting.
 - **Bat Charge Current** ([section 3](#3-battery-settings---normal)) goes back to 25 A, which makes charging very slow.
 - **Fac Max** ([section 10](#10-grid-settings---custom-when-grid-standardcustom)) goes back to 60.00 Hz, which [shuts out a 60 Hz generator](#24-generator-set).
 - **CT Ratio** ([section 1](#1-basic-settings)) goes back to 1000.

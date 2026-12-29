@@ -43,6 +43,7 @@ Choosing a standard overwrites the voltage and frequency limits, the start delay
 Notes:
 
 - **US (fallback):** this build has no table of its own for these codes and copies the US one into the trip registers. The DSP doesn't use them there, so do not read them as the limits in force.
+- **Code 0 (Australia)** gets 180–260 V, 47–52 Hz and a start delay of 50 s when you choose it in the app, in both builds. The inverter's screen loads the values in the table. The DSP uses its own limits for the grid, so this only matters for a generator.
 - **Code 9 (Thailand)** gets 57–63 Hz limits in this build, although its trip table is for a 50 Hz grid. This looks like a firmware mistake. The DSP uses its own 50 Hz limits for the grid, but [a running generator](firmware-behavior.md#generator) is checked against the stored ones.
 - **December 2024 build:** through the app, code 11 (`Custom`) loads 45.00–55.00 Hz and code 15 (`JPN`) loads 55.00–65.00 Hz. On the inverter's own screen, both load the values in the table.
 - **Code 10 (South Africa)** gets 57–63 Hz when you choose it on the inverter's screen, in both builds. The app loads the 47–53 Hz in the table. The DSP uses the trip table for the grid, so again this only matters for a generator.

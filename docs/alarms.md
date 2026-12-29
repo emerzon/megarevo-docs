@@ -20,7 +20,7 @@ Back to the [main parameter guide](../README.md). See also [what the firmware re
 | Chg over cur | Charging at 1.5 times the current limit for 4 s | Run |
 | Bat over temp, Bat UnderTemp | Reported by the BMS | Read |
 | Bat Reverse | Battery connected the wrong way round: below −5 V | Read |
-| BMS Comm.fail | No messages from the BMS for 20 s | Run |
+| BMS Comm.fail | No messages from a CAN battery for 20 s (April: 10 s) | Run |
 
 ## Grid
 
@@ -39,7 +39,7 @@ Back to the [main parameter guide](../README.md). See also [what the firmware re
 | --- | --- | --- |
 | Over Load | Too much load on one leg, or too much battery current, while off-grid. [Limits and times](firmware-behavior.md#overload) | Run |
 | Inv over cur | Peak current above 100 A (115 A on 10 kW models). **After the fifth time in 24 hours it stays until you restart the inverter** | Run |
-| Inv short | A leg below 34 V and above 22 A for 0.2 s | Run |
+| Inv short | A leg below 34 V (April: 70 V) and above 22 A for 0.2 s | Run |
 | Inv under vol, Inv over vol, InvFreqAbnor | Off-grid output outside 60–140 V per leg, or outside 40–70 Hz | Run |
 | IgbtTemp high | 80 °C on the inverter side or 85 °C on the battery side. Clears 10 °C lower | Run |
 | Bus over vol | Internal DC bus above 560 V | Read |

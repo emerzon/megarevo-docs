@@ -12,7 +12,9 @@ Register addresses behind the settings in the [main parameter guide](../README.m
 
 Raw ranges are the write limits in firmware build 20240428, and factory values are for an 8 kW LNA model. Other models and builds differ, especially in battery voltages and currents. For registers that changed in the December 2024 build, and for remote on/off, see the [firmware changelog](firmware-changelog.md#modbus-changes).
 
-Writing the value that is already set saves nothing. Any change is saved to a memory chip that wears out, so [don't change settings every few seconds](firmware-behavior.md#saving-settings-over-modbus). *No effect* below means that the LNA firmware of both 2024 builds ignores the setting, unless a build is named. [Details](firmware-behavior.md#settings-that-do-nothing)
+⚠️ **Write a value only when it has to change.** Settings are saved to a memory chip that wears out. Most of those from `0x3400` to `0x342B` are saved on every write, [even if the value stays the same](firmware-behavior.md#saving-settings-over-modbus).
+
+*No effect* below means that the LNA firmware of both 2024 builds ignores the setting, unless a build is named. [Details](firmware-behavior.md#settings-that-do-nothing)
 
 ## Main settings (`0x3400`–`0x3498`)
 

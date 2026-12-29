@@ -171,7 +171,7 @@ Highest battery current the DSP allows. The manual [lists more](../README.md#3-b
 
 The inverter tries five protocols in turn, 5 seconds each: Pylontech, Alpha ESS, DLG, Fortress and WECO (run).
 
-For **Pylontech**, the most common one, the battery must send all of `0x351`, `0x355`, `0x356`, `0x359` and `0x35C`. If one of them is missing, the inverter never accepts the battery. `0x373` is optional. The link is accepted after 5 seconds and lost after 20 seconds of silence (run).
+For **Pylontech**, the most common one, the battery must send all of `0x351`, `0x355`, `0x356`, `0x359` and `0x35C`. If one of them is missing, the inverter never accepts the battery. `0x373` is optional. The link is accepted after 5 seconds. It is lost after 20 seconds of silence, or after 10 seconds in the April build (run).
 
 `CAN_BMSID` changes details of that protocol (run):
 
@@ -198,8 +198,9 @@ The DSP of the May 2025 build for color-screen models does the same.
 
 ## Saving settings over Modbus
 
-- A write is saved to the memory chip only if a value changes. Writing the same value again saves nothing (run).
-- There is no way to change a setting without saving it (read). Memory chips wear out, so avoid automations that change settings every few seconds.
+- ⚠️ **Many settings are saved to the memory chip on every write, even if the value stays the same** (run). This applies to function word 2 (`0x3445`) and to the settings from `0x3400` to `0x342B`, except `0x340C`, `0x3427` and `0x3428`. *Work Mode*, *Bat Charge Current* and *Grid Export Limit* are among them.
+- The other settings, such as the time slots, are saved only if the value changes. The May 2025 build for color-screen models treats all settings this way (run).
+- There is no way to change a setting without saving it (read). Memory chips wear out, so an automation should write a value only when it has to change, and not every few seconds.
 
 ## Still open
 
@@ -221,4 +222,4 @@ For **Run** results, the original code was executed with chosen inputs, and for 
 | ARM | `hybrid_appLNAV1.03.24B01D31_20240401.axf` | `N3Hbw_24A26.axf` |
 | DSP | `HybridInverter8KSNA_v1.4.13.B03D36_20231212.out` | `N3H_24C05dsp.out` |
 
-Some points were also checked in the May 2025 DSP, `HybridInverter8KSNA_v1.4.14.B00D25fac_20250512.out`. No Megarevo code is reproduced here.
+Some points were also checked in the May 2025 build: `HybridInverter8KSNA_v1.4.14.B00D25fac_20250512.out` for the DSP and `hybrid_app_ARM_LNA_R1.03.06_V20325B00D8_HMI_20250514.axf` for the ARM. No Megarevo code is reproduced here.

@@ -47,7 +47,7 @@ The first number is the ARM version and the second is the DSP version, so `24013
 | --- | --- | --- |
 | Remote on/off and restart over Modbus | One write | Needs a second write to confirm |
 | Commands between the two processors | Sent once | Judging by new fields on both sides, power-off, restart and update commands carry a confirmation, and both processors send a regular sign of life |
-| Grid Set after a factory reset | Single-phase | Split-phase |
+| Grid Set after a factory reset | Single-phase | Split-phase after a reset on the inverter's screen. A reset in the app keeps your setting |
 | Trip table for `CN` | Copy of the US table | Its own table |
 | Highest *Grid selling current* | 55 A | 70 A |
 | ⚠️ *Forced Off-grid* work mode | Works | Gone. The inverter runs in Self Consume and **stays on the grid** |
@@ -59,6 +59,8 @@ The first number is the ARM version and the second is the DSP version, so `24013
 | Leaving the grid (custom standards) or the generator when it is outside Vac/Fac Min/Max | After 7 cycles | After 50 cycles |
 | Frequency limits loaded by the app | `Custom` 42–58 Hz, `JPN` 48–65 Hz | `Custom` 45–55 Hz, `JPN` 55–65 Hz |
 | Highest discharge current of 12 kW models | 190 A | 210 A |
+| Silence until a CAN battery counts as lost | 10 s | 20 s |
+| *Inv short* alarm, voltage per leg | Below 70 V | Below 34 V |
 
 ## Removed
 
