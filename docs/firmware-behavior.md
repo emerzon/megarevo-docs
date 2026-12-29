@@ -213,9 +213,11 @@ The firmware doesn't answer these:
 
 ## How this was worked out
 
-Megarevo ships its firmware files with function and variable names. The ARM code was read with [zword](https://github.com/sai2fast/zword). For the DSP, a decompiler and an emulator were written for this project and checked against the files: every instruction was recognized, and every branch leads to the start of an instruction.
+Megarevo ships its firmware files with function and variable names. The ARM code was read with [zword](https://github.com/sai2fast/zword). For the DSP, a decompiler and an emulator were written for this project and checked against the files: every instruction was recognized, and every branch leads to the start of an instruction. The emulator was also [compared with two other descriptions of the processor](../tools/docs/comparison.md).
 
 For **Run** results, the original code was executed with chosen inputs, and for settings the whole way from the ARM's memory to the DSP. For the settings that do nothing, every DSP function was also searched for code that reads them.
+
+The [firmware tools](../tools/README.md) repeat the **Run** results with one command. You can also use them on a firmware version that isn't covered here.
 
 | Processor | April 2024 | December 2024 |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 # Megarevo firmware tools
 
-Runs parts of the firmware of Megarevo LNA hybrid inverters on a PC, to find out what a setting, a limit or an alarm really does. The [Megarevo documentation](https://github.com/emerzon/megarevo-docs) used this method for everything it marks as *run*.
+Runs parts of the firmware of Megarevo LNA hybrid inverters on a PC, to find out what a setting, a limit or an alarm really does. The [documentation in this repository](../README.md) used this method for everything it marks as *run*.
 
 With it you can:
 
@@ -20,12 +20,12 @@ With it you can:
 You need Python 3.10 or newer.
 
 ```
-git clone https://github.com/emerzon/megarevo-firmware-tools
-cd megarevo-firmware-tools
+git clone https://github.com/emerzon/megarevo-docs
+cd megarevo-docs/tools
 pip install .
 ```
 
-You also need the two firmware files of one version: the DSP file (`.out`) and the ARM file (`.axf`). The documentation [lists the files it is based on](https://github.com/emerzon/megarevo-docs/blob/main/docs/firmware-behavior.md#how-this-was-worked-out).
+You also need the two firmware files of one version: the DSP file (`.out`) and the ARM file (`.axf`). The documentation [lists the files it is based on](../docs/firmware-behavior.md#how-this-was-worked-out).
 
 ## Check a firmware version
 
@@ -99,7 +99,7 @@ It covers LNA models. G2 and H3 models use other firmware.
 
 ## Licence and credits
 
-This project is under the [MIT licence](LICENSE). It contains no Megarevo code. The checks only refer to routines and variables by their names.
+The tools in this folder are under the [MIT licence](LICENSE). They contain no Megarevo code. The checks only refer to routines and variables by their names.
 
 It uses [pyelftools](https://github.com/eliben/pyelftools) (public domain) and [Unicorn](https://github.com/unicorn-engine/unicorn) (GPL-2.0), which runs the ARM code. The comparison uses [pypcode](https://github.com/angr/pypcode) with the Ghidra modules [ghidra-c28x](https://github.com/mwdmwd/ghidra-c28x) and [ghidra-tms320c28x](https://github.com/outlandnish/ghidra-tms320c28x) (both Apache-2.0). None of them is included.
 

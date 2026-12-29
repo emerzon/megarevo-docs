@@ -13,7 +13,7 @@ The parameter names are the ones shown in the SolarMan app, in Remote Control or
 
 **Reference tables:** [factory defaults for each grid standard](docs/grid-standard-defaults.md) · [Modbus registers for the settings](docs/modbus-registers.md) · [firmware changelog](docs/firmware-changelog.md)
 
-**From the firmware itself:** [what it really does, and which settings do nothing](docs/firmware-behavior.md) · [alarm messages and what triggers them](docs/alarms.md)
+**From the firmware itself:** [what it really does, and which settings do nothing](docs/firmware-behavior.md) · [alarm messages and what triggers them](docs/alarms.md) · [tools to check a firmware file yourself](tools/README.md)
 
 ## Table of Contents
 
