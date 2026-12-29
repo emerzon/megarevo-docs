@@ -1,10 +1,21 @@
 # Megarevo Inverter Setup Parameters
 
-This repository documents Megarevo R-Series Inverter parameters (and rebranded versions such as the EG4 Electronics EG4 8KEXP-240V and VESTWOODS SK-8LNA-A). The goal is to provide a clearer understanding of each parameter and how it affects the inverter's operation.
+This repository documents the setup parameters of Megarevo R-Series hybrid inverters and their rebranded versions, such as the EG4 Electronics EG4 8KEXP-240V and the Vestwoods SK-8LNA-A. The goal is a clear explanation of each parameter and how it affects the inverter.
 
-These parameters are typically accessible from the SolarMan App (either via Remote Control or Local Mode).
+The parameter names are the ones shown in the SolarMan app, in Remote Control or Local Mode.
+
+> **⚠️ Before you change anything**
+>
+> - Grid settings (sections 8 to 20 and 34) are usually fixed by your utility agreement. Changing them can break that agreement or make the inverter unsafe to connect. Ask your utility or installer first.
+> - Settings marked ⚠️ can switch off a protection, damage a battery or export power when you don't expect it.
+> - Write down or export your current values before you start. SolarMan can export them to a spreadsheet.
+> - Never copy a full set of values from another inverter. Some of them depend on the hardware.
+
+**Reference tables:** [factory defaults for each grid standard](docs/grid-standard-defaults.md) · [Modbus registers for the settings](docs/modbus-registers.md)
 
 ## Table of Contents
+
+**Start here:** [Which inverters this covers](#which-inverters-this-covers) · [Finding the settings](#finding-the-settings) · [Reading the tables](#reading-the-tables) · [How the operating modes fit together](#how-the-operating-modes-fit-together) · [After a factory reset or firmware update](#after-a-factory-reset-or-firmware-update)
 
 1. [Basic Settings](#1-basic-settings)
 2. [Basic Settings - 2](#2-basic-settings---2)
@@ -39,391 +50,740 @@ These parameters are typically accessible from the SolarMan App (either via Remo
 31. [AC Couple](#31-ac-couple)
 32. [Battery Energy Management (Custom)](#32-battery-energy-management-custom)
 33. [Battery 485 Communication Parameter (Custom)](#33-battery-485-communication-parameter-custom)
+34. [Other Settings - 2](#34-other-settings---2)
+35. [Operational Modes (Custom)](#35-operational-modes-custom)
+36. [Remaining App Screens](#36-remaining-app-screens)
+37. [Settings Not Shown in the App](#37-settings-not-shown-in-the-app)
 
-[Glossary](#glossary)
+[Firmware Notes](#firmware-notes) · [Still Unconfirmed](#still-unconfirmed) · [Glossary](#glossary) · [Sources](#sources)
+
+---
+
+## Which inverters this covers
+
+The letters at the end of the model name tell you the family. In `R8KLNA`, `8K` is the power in kW and `LNA` is the family.
+
+| Code | Output | Battery |
+| --- | --- | --- |
+| `LNA` | North American split-phase (120/240 V) | Low voltage, 48 V |
+| `L1` | Single-phase | Low voltage, 48 V |
+| `H1` | Single-phase, or split-phase for North America | High voltage |
+| `H3` | Three-phase | High voltage |
+| `G2` | Not identified | |
+
+Most of this guide was checked against the LNA family. The EG4 8KEXP-240V and Vestwoods SK-8LNA-A are LNA models. Forum users also report the same hardware under the Amensolar, Bluesun, GSL and Renogy X names.
+
+## Finding the settings
+
+**In the SolarMan app.** Remote Control works through the internet when the Wi-Fi logger is online. Local Mode connects by Bluetooth: open *Local mode* from the home page and scan or type the serial number printed on the logger. Local Mode works without internet.
+
+**On the inverter's screen.** Not every setting is available there.
+
+Some menus ask for a password. The manuals give these defaults:
+
+| Where | Settings | Maintenance |
+| --- | --- | --- |
+| SK-8LNA-A and EG4 8KEXP (text screen with buttons) | `00000` | `99999` |
+| Newer LNA models (touch screen) | `11111` | `12121` |
+| SolarMan app, Grid Settings | `00000` | |
+
+## Reading the tables
+
+- **Range** is what the app offers. One app serves every model, so the range is often wider than your inverter accepts.
+- **Default** is the factory value for an 8 kW LNA model in firmware build 20240428. Power defaults follow the inverter's rating.
+- **⚠️** marks a setting that can switch off a protection, damage equipment or export power unexpectedly.
+- **Unconfirmed** means no manual, protocol document or firmware evidence was found. The description is an educated guess.
+
+## How the operating modes fit together
+
+Two settings decide how the inverter behaves, and one overrides the other.
+
+**Advance Work Mode** ([section 26](#26-advanced-work-mode---normal-l1h1lna)) comes first. If it is *disabled*, the basic **Work Mode** applies:
+
+| Work Mode | What solar power does first | When the battery discharges on grid |
+| --- | --- | --- |
+| Self Consume | Loads, then battery, then grid | Whenever solar can't cover the loads |
+| Peak Shift | Follows the charge and discharge windows in [section 22](#22-peakshift-settings) | Only in the discharge windows |
+| Bat Priority | Battery, then loads, then grid | It doesn't. The grid covers the loads |
+
+If Advance Work Mode is *anything else*, **Work Mode is ignored**:
+
+| Advance Work Mode | Older name | Exports to the grid? | What it does |
+| --- | --- | --- | --- |
+| Sell First | | Always. Sell Enable is ignored | Sells surplus solar power. With time slots, it can sell battery power too |
+| Limited Consumption (limit grid consumption) | `SFC SellEn` | Only if Sell Enable is on | Runs the home from solar and battery, measured by the CTs. The grid covers the first *CT Limit Power* watts |
+| Zero Export | `SFC SellDis` | No. Sell Enable is ignored | Same, but limits solar production to avoid export |
+
+Two things catch people out:
+
+- **Turn on Time of Use when you use an Advance Work Mode.** With it off, Megarevo's manual says the battery always charges first and does not discharge while the grid is connected.
+- ⚠️ **Zero export is not guaranteed.** The SK-8LNA-A and EG4 manuals say some power may still reach the grid, especially during surges. If your agreement forbids any export, don't rely on this setting alone.
+
+## After a factory reset or firmware update
+
+A factory reset keeps the Grid Standard but changes other settings. Check these before you reconnect the grid:
+
+- ⚠️ **Grid Set** ([section 8](#8-grid-settings---normal)). Build 20240428 resets it to *single-phase*, which is wrong for a 120/240 V home. The December 2024 build resets it to split-phase.
+- **Bat Charge Current** ([section 3](#3-battery-settings---normal)) goes back to 25 A, which makes charging very slow.
+- **GEN Frequency Low/High** ([section 24](#24-generator-set)) go back to 45–55 Hz, which excludes a 60 Hz generator.
+- **CT Ratio** ([section 1](#1-basic-settings)) goes back to 1000.
+
+After a firmware update, forum users recommend a full shutdown: switch off solar, grid and battery, wait until the lights on the control board go out, then start again.
 
 ---
 
-**1. Basic Settings**
+## 1. Basic Settings
 
-*   **Sell Enable (true/false):**
-    *   **Description:** Determines if the inverter is allowed to send excess power back to the grid.
-    *   **Context:** This is a fundamental setting for grid-tied operation.
-*   **CT Ratio \[0~30000]:**
-    *   **Description:** The ratio of the current transformer (CT) used to measure current flowing to or from the grid or generator.  This allows the inverter to correctly read the values.
-    *   **Technical Explanation:** A CT is used to measure AC current by inducing a smaller current in its secondary winding. The ratio is the relationship between the current in the primary and secondary windings. The ratio of the standard supplied CT's are 1:1000.
-*   **Language:**
-    *   **Description:**  Selects the display language for the inverter's LCD.
-    *   **Options:** Various languages like Chinese, English, and German.
-*   **Current Time:**
-    *   **Description:** Sets the real-time clock within the inverter.
-    *   **Context:** Necessary for time-based functions like peak shifting and time-of-use battery charging/discharging schedules.
-*   **Week:**
-    *   **Description:** Sets the current day of the week within the inverter.
-    *   **Context:** Necessary for time-based functions like peak shifting and time-of-use battery charging/discharging schedules.
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| Work Mode | Self Consume, Peak Shift, Bat Priority | Self Consume | The basic operating mode. Ignored unless Advance Work Mode is disabled. See [operating modes](#how-the-operating-modes-fit-together) |
+| PV Input Type | Independent, Parallel, CV, two pairs | Independent | How the solar inputs are tracked. See below |
+| EPS/Backup Enable | on/off | On | Lets the battery supply the backup (LOAD) output when both grid and solar are down |
+| ⚠️ Sell Enable | on/off | On | Allows export to the grid. *Sell First* mode overrides it to on, *Zero Export* to off. The inverter stores the opposite value, called "anti-reflux" or "anti-reverse" on its screen |
+| CT Ratio | 0–30000 (inverter accepts 1000–30000) | 1000 | The turns ratio of your current transformers. Enter `1000` for the 1000:1 CTs supplied with the 8K models. The manual for the newer LNA 5–10K P5 series gives 2000:1, so check the label on yours |
+| Language | | English | Language of the inverter's screen |
+| Current Time | | | The inverter's clock. Peak Shift and Time of Use depend on it, so check it after daylight saving changes |
+| Week | | | Day of the week, used with the time-of-use weekday setting in [section 37](#37-settings-not-shown-in-the-app) |
 
-**2. Basic Settings - 2**
+**PV Input Type**
 
-*   **CT/Meter \[CT, Meter]:**
-    *   **Description:** Choose between *CT* when a current transformer is being used, or *Meter* when using a external Meter connected via RS485 interface
-    *   **Context:** This should be set depending on your specific setup.
+- *Independent*: each solar input has its own string. This is the normal choice.
+- *Parallel*: all inputs are wired to the same string or array, and the inverter treats them as one. Setting *Independent* with parallel wiring makes the inputs share power unevenly.
+- *Two pairs* (`2PARAL` on screen, `PV2+2` in the protocol, LNA only): inputs work in two parallel pairs. Which inputs form a pair is unconfirmed; 1+2 and 3+4 is likely.
+- *CV*: for a constant-voltage source instead of solar panels.
 
-**3. Battery Settings - Normal**
+## 2. Basic Settings - 2
 
-*   **Bat-Type \[DC Source, Lead-Acid, Lithium]:**
-    *   **Description:**  Specifies the type of battery connected to the inverter.
-    *   **Options:** *DC Source*, *Lead-Acid*, or *Lithium*. Setting this correctly is crucial for proper battery charging and management.
-*   **BMS Host \[CAN, 485]:**
-    *   **Description:** Selects the communication protocol used between the inverter and battery’s battery management system (BMS).
-    *   **Options:** *CAN* (Controller Area Network) or *RS485* (Recommended Standard 485).
-*  **Bat Charge Current  \[1~210 A]:**
-      *   **Description:** The maximum current that the inverter will use when charging the battery bank.
-*   **Bat DisCharge Power Scale \[0~100 %]:**
-    *   **Description:** Limits the maximum discharge power of the batteries, as a percentage of the inverter's power capacity.
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| CT/Meter | CT, Meter | CT | Whether grid power is measured by the current transformers or by an external meter on RS485. Megarevo's protocol lists CHINT and ACREL meters. Build 20240428 only accepts *CT* |
 
-**4. Battery Settings - Lithium**
+## 3. Battery Settings - Normal
 
-*  **Bat On-Grid DOD \[10~100%]:**
-     *   **Description:** Sets the Depth of Discharge (DOD) for the battery during on-grid operation.
-    *  **Technical Explanation:** Depth of Discharge refers to the percentage of a battery's capacity that has been discharged relative to its full capacity.
-*   **Bat Off-Grid DOD \[10~100%]:**
-     *   **Description:** Sets the Depth of Discharge (DOD) for the battery during off-grid operation.
-*   **OnGrid EodHyst \[0~100%]:**
-    *   **Description:** The end-of-discharge hysteresis used in on-grid mode. It is the SOC above the discharge level where the inverter will not discharge the battery.
-     *   **Technical Explanation:** Hysteresis prevents constant switching and stabilizes battery discharge behavior.
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| Bat-Type | DC Source, Lead-Acid, Lithium | Lithium | Decides which battery settings apply. *Lithium* uses state of charge (SOC) from the battery's BMS. *Lead-Acid* uses voltages, and also suits a lithium battery without BMS communication. *DC Source* is not explained in the manuals |
+| BMS Host | CAN, 485 | CAN | The cable protocol between inverter and battery. It must match the battery |
+| Bat Charge Current | 1–210 A | **25 A** | The most current used to charge the battery from solar and the grid. Raise it to suit your battery and model. Generator charging has its own limit in section 24 |
+| Bat DisCharge Power Scale | 0–100 % | 100 % | Limits battery discharge while on grid, as a percentage of the inverter's rating. At 0 % the battery is not used on grid |
 
-*   **OffGrid EodHyst \[0~100%]:**
-    *    **Description:** The end-of-discharge hysteresis used in off-grid mode.
-*   **Wake Up Enable \[true/false]:**
-    *   **Description:** If enabled, allows the inverter to send instructions to the BMS to wake up the batteries when it is disconnected, to enable the inverter to charge it
-     *   **Context:** Enables the inverter to wake the battery if it has gone to a low state of charge.
+Largest battery currents, from the LNA manual:
 
-**5. Battery Settings - Lithium - 2**
-*   **CAN_BMSID \[0~30000]:**
-    *  **Description:** Specifies the CAN address of the connected BMS on a system using CAN communications
+| Model | Charge | Discharge |
+| --- | --- | --- |
+| R5KLNA | 120 A | 120 A |
+| R6KLNA | 135 A | 135 A |
+| R7K6LNA, R8KLNA | 190 A | 190 A |
+| R10KLNA | 190 A | 210 A |
 
-**6. Battery Settings - Lead-Acid**
+## 4. Battery Settings - Lithium
 
-*   **Lead-acid Bat Capacity \[50~2000 AH]:**
-    *   **Description:** The capacity of the lead-acid battery bank, measured in Amp-hours (Ah).
-    *   **Technical Explanation:** Amp-hours (Ah) indicate how much electrical charge a battery can store.
-*   **Lead-acid Bat Float Volts \[50~620 V]:**
-     *   **Description:** The floating voltage level at which a Lead-acid battery will be maintained, after reaching full charge.
-    *   **Technical Explanation:** Float voltage is the steady-state voltage that maintains the battery at full charge, without overcharging it.
-*   **Lead-acid Bat Max V \[51~620 V]:**
-    *   **Description:** The maximum voltage at which the lead-acid battery can be charged.
-*    **Lead-acid Bat Min V \[40~500 V]:**
-     *  **Description:** The minimum voltage at which the lead-acid battery will be discharged
-**7. Battery Settings - Lead-Acid - 2**
-*   **Lead-acid Bat Absorption V \[40~620 V]:**
-    *   **Description:** The absorption charging voltage for lead acid batteries. This is the voltage the battery is charged at until it reaches a particular charging current threshold.
-  *  **Technical Explanation:** Absorption charge is the stage of charging a Lead Acid battery where it’s charged at a constant voltage and decreasing current to bring the battery closer to full charge
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| Bat On-Grid DOD | 10–100 % | 80 % | How much of the battery may be used while the grid is connected |
+| Bat Off-Grid DOD | 10–100 % | 80 % | The same, during an outage |
+| OnGrid EodHyst | 0–100 % | 5 % | How far the battery must recharge before it may discharge again, on grid |
+| OffGrid EodHyst | 0–100 % | 20 % | The same, during an outage |
+| Wake Up Enable | on/off | Off | Tells a battery that has shut itself off to reconnect so it can be charged. Not all batteries support it. **Turn it off again once the battery is awake**, or it disturbs normal operation |
 
-**8. Grid Settings - Normal**
+**DOD counts down from full.** It is the share you may *use*, not the charge that remains:
 
-*  **Grid Standard \[AU,AU-W,NZ,UK,PK,KR,PHI,CN,US,THAIL,SA,Custom,POL,EN50549,VDE4105,JPN,ITA,SLO,CZE,SWE,HU,SK,AT,BE,JM]:**
-     * **Description:** This selects the local grid standards for electrical operation.
-      *  **Options:** A wide range of grid standards including Australia, New Zealand, United Kingdom, and several countries from Europe and Asia. A ‘custom’ options is also provided.
+- The battery stops discharging at `100 % − DOD`.
+- It may discharge again at `100 % − DOD + EodHyst`.
 
-**9. Grid Settings - Normal 2**
-*  **American Standard Classification \[UL1741&IEEE1547.2020,Rule21,SDR-UL1741 1,UL1471 SB, UL1741 SA, Heco 2, Puerto Rico]:**
-     *  **Description:** Used when operating in North America, this setting dictates compliance with different electrical and interconnection standards.
-     *  **Context:** These selections will also change the protection characteristics to comply with the selected standard
+With an on-grid DOD of 80 % and a hysteresis of 5 %, the battery stops at 20 % SOC and resumes at 25 %.
 
-**10. Grid Settings - Effective when Grid Standard selecting custom**
+**To keep a reserve for outages**, set the on-grid DOD lower than the off-grid DOD. For example, 60 % on grid and 90 % off grid stops at 40 % in normal use and keeps the energy between 40 % and 10 % for an outage.
 
-*   **Vac Min (Efective when Grid Standard selecting custom) \[150~220 V]:**
-    *   **Description:** Sets the minimum AC voltage for the grid when 'Custom' standard is selected.
-*   **Vac Max (Efective when Grid Standard selecting custom) \[220~280 V]:**
-    *   **Description:** Sets the maximum AC voltage for the grid when 'Custom' standard is selected
-*   **Fac Min (Efective when Grid Standard selecting custom) \[40~70 Hz]:**
-    *   **Description:** Sets the minimum AC frequency for the grid when 'Custom' standard is selected.
-*  **Fac Max (Efective when Grid Standard selecting custom) \[40~70 Hz]:**
-     *   **Description:** Sets the maximum AC frequency for the grid when 'Custom' standard is selected.
+## 5. Battery Settings - Lithium - 2
 
-**11. Grid Settings - ConnectParameters**
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| CAN_BMSID | 0–30000 | 0 | Only needed for lithium batteries with certain CAN protocols. Leave it at 0 unless the battery supplier gives you a value |
 
-These settings control how the inverter interacts with the grid, particularly during reconnection after a grid outage.
+## 6. Battery Settings - Lead-Acid
 
-*   **ReconnectVoltUp \[80~120 %Un]:**
-    *   **Description:** A threshold voltage (expressed as percentage of nominal voltage) that, when reached, initiates the grid reconnection sequence.
-*  **ReconnectVoltLow \[80~120 %Un]:**
-      *  **Description:** A threshold voltage that, when fallen below, initiates the grid disconnection sequence.
-*   **Inv NorRampRate \[0.01~100 %Pn/S]:**
-    *   **Description:**  The ramp rate for active power during normal operation when connecting or disconnecting to the grid, expressed as a percentage of nominal power (Pn) per second.
-    *   **Technical Explanation:** The ramp rate determines how quickly the inverter increases or decreases its output power.
-*   **Inv SoftRampRate \[0.01~100 %Pn/S]:**
-    *   **Description:** The ramp rate for active power during a soft start, when connecting to the grid for the first time or after an outage, expressed as a percentage of nominal power (Pn) per second.
-*   **grid reconnection time \[0.1~600 S]:**
-    *   **Description:** A delay applied before the inverter initiates reconnection with the grid.
+These apply when Bat-Type is *Lead-Acid*.
 
-**12. Grid Settings - VoltageProtect**
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| Lead-acid Bat Capacity | 50–2000 Ah | 100 Ah | Size of the battery bank. It also caps the charge current at 20 % of this number, so 100 Ah allows only 20 A |
+| ⚠️ Lead-acid Bat Float Volts | 50–620 V | 55.0 V | Voltage that keeps a full battery topped up. Set it below the absorption voltage |
+| ⚠️ Lead-acid Bat Max V | 51–620 V | 58.0 V | Over-voltage protection: charging stops here |
+| ⚠️ Lead-acid Bat Min V | 40–500 V | 43.0 V | Discharge stops here |
 
-These settings define the inverter's response to abnormal grid voltage conditions.
+⚠️ **The app's voltage ranges cover high-voltage models.** The 48 V LNA models, including the EG4 8KEXP and SK-8LNA-A, accept 40.0 to 59.5 V. Use the values from your battery's data sheet.
 
-*   **Vac HV1 Trip \[100~140 %/Vn]:**
-    *   **Description:** The first level High-voltage trip point (expressed as percentage of nominal voltage). When the grid voltage reaches this point, the inverter will trip and disconnect to prevent over-voltage
-*   **Vac HV2 Trip \[10~150 %/Vn]:**
-     *   **Description:** The second level High-voltage trip point (expressed as percentage of nominal voltage). When the grid voltage reaches this point, the inverter will trip and disconnect to prevent over-voltage
-*   **Vac HV3 Trip \[100~140 %/Vn]:**
-     *   **Description:** The third level High-voltage trip point (expressed as percentage of nominal voltage). When the grid voltage reaches this point, the inverter will trip and disconnect to prevent over-voltage
-*   **Vac HV1 ClrTime \[0~300 S]:**
-      *   **Description:** A time delay setting that the inverter will wait before attempting to reconnect to the grid if a overvoltage was detected. (Level one setting).
-    *  **Technical Explanation:** Clear Time is a setting that defines the wait time after a fault before the system will try to connect again.
-*  **Vac HV2 CltTime \[0~300 S]:**
-     *   **Description:** A time delay setting that the inverter will wait before attempting to reconnect to the grid if a overvoltage was detected. (Level two setting).
-*   **Vac HV3 CltTime \[0~300 S]:**
-      *   **Description:** A time delay setting that the inverter will wait before attempting to reconnect to the grid if a overvoltage was detected. (Level three setting).
-*  **Vac LV1 Trip \[1~100 %/Vn]:**
-      *   **Description:** The first level Low-voltage trip point (expressed as percentage of nominal voltage). When the grid voltage goes below this point, the inverter will trip and disconnect to prevent under-voltage
-*  **Vac LV2 Trip \[0.1~100 %/Vn]:**
-      *   **Description:** The second level Low-voltage trip point (expressed as percentage of nominal voltage). When the grid voltage goes below this point, the inverter will trip and disconnect to prevent under-voltage
-*  **Vac LV3 Trip \[0.1~100 %/Vn]:**
-      *   **Description:** The third level Low-voltage trip point (expressed as percentage of nominal voltage). When the grid voltage goes below this point, the inverter will trip and disconnect to prevent under-voltage
-*  **Vac LV1 ClrTime \[0~300 S]:**
-       *   **Description:** A time delay setting that the inverter will wait before attempting to reconnect to the grid if a undervoltage was detected. (Level one setting).
-*   **Vac LV2 CltTime \[0~300 S]:**
-     *   **Description:** A time delay setting that the inverter will wait before attempting to reconnect to the grid if a undervoltage was detected. (Level two setting).
-*  **Vac LV3 CltTime \[0~300 S]:**
-     *   **Description:** A time delay setting that the inverter will wait before attempting to reconnect to the grid if a undervoltage was detected. (Level three setting).
+## 7. Battery Settings - Lead-Acid - 2
 
-**13. Grid Settings - FrequencyProtect**
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| ⚠️ Lead-acid Bat Absorption V | 40–620 V | 56.0 V | The constant voltage used in the last part of charging, while the current tapers off. The 48 V limit in section 6 applies here too |
 
-These settings define the inverter's response to abnormal grid frequency conditions.
+## 8. Grid Settings - Normal
 
-*   **Fac HF1 Trip \[40~70 Hz]:**
-    *   **Description:** The first level High-frequency trip point at which the inverter will disconnect.
-*   **Fac HF2 Trip \[40~70 Hz]:**
-     *  **Description:** The second level High-frequency trip point at which the inverter will disconnect.
-*  **Fac HF3 Trip \[40~70 Hz]:**
-     *   **Description:** The third level High-frequency trip point at which the inverter will disconnect.
-*   **Fac HF1 ClrTime \[0~3000 S]:**
-   *   **Description:** A time delay setting that the inverter will wait before attempting to reconnect to the grid if a overfrequency condition was detected. (Level one setting).
-*   **Fac HF2 ClrTime \[0~3000 S]:**
-     *   **Description:** A time delay setting that the inverter will wait before attempting to reconnect to the grid if a overfrequency condition was detected. (Level two setting).
-*   **Fac HF3 ClrTime \[0~3000 S]:**
-    *   **Description:** A time delay setting that the inverter will wait before attempting to reconnect to the grid if a overfrequency condition was detected. (Level three setting).
-*   **Fac LF1 Trip \[40~70 Hz]:**
-   *   **Description:** The first level Low-frequency trip point at which the inverter will disconnect.
-*   **Fac LF2 Trip \[40~70 Hz]:**
-     *   **Description:** The second level Low-frequency trip point at which the inverter will disconnect.
-*   **Fac LF3 Trip \[40~70 Hz]:**
-     *   **Description:** The third level Low-frequency trip point at which the inverter will disconnect.
-*   **Fac LF1 ClrTime \[0~3000 S]:**
-       *    **Description:** A time delay setting that the inverter will wait before attempting to reconnect to the grid if a underfrequency condition was detected. (Level one setting).
-*   **Fac LF2 CltTime \[0~3000 S]:**
-     *   **Description:** A time delay setting that the inverter will wait before attempting to reconnect to the grid if a undervoltage condition was detected. (Level two setting).
-*  **Fac LF3 CltTime \[0~3000 S]:**
-      *    **Description:** A time delay setting that the inverter will wait before attempting to reconnect to the grid if a undervoltage condition was detected. (Level three setting).
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| ⚠️ Grid Standard | 25 options | US | Loads the voltage, frequency and trip settings for a country or grid code. **It overwrites the values in sections 10 to 15 and 17**, so set it first |
+| ⚠️ Grid Set | Single Phase (220 V), Split Phase (120/240 V), US 208 V (120/208 V), JP 120 V | Single Phase in build 20240428, Split Phase in December 2024 | The type of grid connection. North American homes normally need *Split Phase* |
+| Grid Power Scale | 0–100 % | 100 % | Limits the inverter's total output while on grid, as a percentage of its rating. At 0 % the grid feeds the loads even when the battery is charged. One forum user runs at 95 % to avoid overload shutdowns with large loads |
 
-**14. Grid Settings - PU Curve**
+Some option names are not obvious:
 
-These settings control how the inverter responds to grid voltage variations when connecting to it.
+- `SA` is **South Africa**.
+- `JPN` is **not Japan** on LNA models. The firmware and Megarevo's protocol call that code "60 Hz custom".
+- `Custom` is the 50 Hz custom setting.
+- `THAIL` is Thailand, `PHI` the Philippines, `SLO` Slovenia, `SK` Slovakia, `JM` Jamaica.
 
-*   **Generating Voltage Response \[true/false]:**
-    *   **Description:** When enabled, the inverter will limit its power output when the voltage is abnormal.
-*  **Charging Voltage Response \[true/false]:**
-     *   **Description:** When enabled, the inverter will limit battery charging power when the voltage is abnormal.
-*   **Vac Pwr Start \[105~115 %/Vn]:**
-    *   **Description:**  Start point for the change on active power output in response to voltage changes on the Grid, measured in percentage of nominal voltage.
+See [what each standard loads](docs/grid-standard-defaults.md#codes-and-what-they-load).
 
-*    **Vac Pwr Stop \[105~115 %/Vn]:**
-    *    **Description:** Stop point for the change on active power output in response to voltage changes on the Grid, measured in percentage of nominal voltage.
-*    **Vac Pwr RspTime \[0.01~60 S]:**
-     *    **Description:** The time it takes to react to voltage changes on the Grid.
+## 9. Grid Settings - Normal 2
 
-**15. Grid Settings - PF Curve**
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| ⚠️ American Standard Classification | UL1741&IEEE1547.2020, Rule21, SRD-UL1741 1.0, UL1741 SB, UL1741 SA, Heco 2.0, Puerto Rico | UL1741&IEEE1547.2020 | Picks the US rule set. Only used when Grid Standard is `US` |
 
-These settings control how the inverter responds to grid frequency variations when connecting to it, and their response times.
+If your app shows `SDR-UL1741` or `UL1471 SB`, those are typing errors for SRD-UL1741 and UL1741 SB.
 
-*  **Generating Frequency Response \[true/false]:**
-     *   **Description:** When enabled, the inverter will limit its power output when the frequency is abnormal.
-*   **Charging Frequency Response \[true/false]:**
-    *   **Description:** When enabled, the inverter will limit battery charging power when the frequency is abnormal.
-*  **Fac Pwr HFDb \[0~2 Hz]:**
-     *   **Description:** Upper deadband for frequency response when the grid frequency is high.
-*  **Fac Pwr HFK \[1~300 %Pn/Hz]:**
-     *   **Description:**  High frequency gain for active power regulation, expressed as percentage of nominal power (Pn) per Hz.
-*   **Fac Pwr HFRspTime \[0.05~30 S]:**
-    *   **Description:** The time it takes to react to high frequency changes on the Grid.
-*   **Fac Pwr LFDb \[0~2 Hz]:**
-     *   **Description:** Lower deadband for frequency response when the grid frequency is low.
-*  **Fac Pwr LFK \[1~200 %Pn/Hz]:**
-     *   **Description:**  Low frequency gain for active power regulation, expressed as percentage of nominal power (Pn) per Hz.
-*   **Fac Pwr LFRspTime \[0.05~30 S]:**
-    *   **Description:** The time it takes to react to low frequency changes on the Grid.
-* **Overfrequency recovery dead band \[0~1 Hz]:**
-     *   **Description:** The offset value, that when passed when decreasing the frequency, signals to the system to end the limited power function
+In the 2024 builds checked here, only Heco 2.0 and Puerto Rico load different trip values. The other five load the same ones.
 
-**16. Grid Settings - Reactive Type**
+## 10. Grid Settings - Custom (When Grid Standard=Custom)
 
-This section allows to choose the inverter's reactive control mode.
+⚠️ These only take effect with a custom grid standard. Outside these limits the inverter reports a grid fault and disconnects.
 
-*   **Reactive Type \[PowerFactor, ReactPower, QUWave, QPWave]:**
-    *   **Description:** Select the inverter reactive power control type.
-    *   **Options**:
-        *   *PowerFactor* - Sells back power at a constant power factor.
-        *   *ReactPower* - Sells back power at a certain percentage of reactive vs. real power.
-        *   *QUWave* -  changes the power factor depending on the grid voltage and the related settings. (Volt-VAR mode)
-        *   *QPWave* - Adjusts the power factor depending on how much power the inverter is drawing or selling back (Watt-VAR)
-*   **Power Factor \[-1~0.8|0.8~1]:**
-     *   **Description:** When Reactive Type is selected as 'Power Factor',  allows selecting the desired Power Factor.
-       *   **Technical Explanation:** Power factor is a ratio between real power (watts) and apparent power (volt-amps), It measures how efficiently electrical power is being used.
-*   **Reactive Power \[-65~65]:**
-    *  **Description:** When Reactive Type is selected as 'Reactive Power', allows selecting the percentage of reactive power vs real power.
-       *   **Technical Explanation:** Reactive power is the component of electrical power that does no work but is necessary to supply the electrical system, such as for magnetic fields required by inductors or electric fields required by capacitors.
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| Vac Min | 150–220 V | 150 V | Lowest accepted grid voltage |
+| Vac Max | 220–280 V | 280 V | Highest accepted grid voltage |
+| Fac Min | 40–70 Hz | 42 Hz | Lowest accepted grid frequency |
+| Fac Max | 40–70 Hz | 58 Hz | Highest accepted grid frequency |
 
-**17. Grid Settings - QU Curve**
+The defaults are the ones loaded by `Custom` (50 Hz). The 60 Hz custom option, shown as `JPN`, loads 180–280 V and 48–65 Hz. On split-phase models the voltage appears to be the 240 V between L1 and L2.
 
-These settings control the voltage-dependent reactive power adjustment, used when Reactive Type is set to *QU Wave*.
+## 11. Grid Settings - Connect Parameters
 
-*  **Vac VarV1 \[80~120 %]:**
-     *   **Description:** The grid voltage setpoint that affects reactive power control at the first level.
-*   **Vac VarV2 \[80~120 %]:**
-     *   **Description:** The grid voltage setpoint that affects reactive power control at the second level.
-*   **Vac VarV3 \[80~120 %]:**
-      *   **Description:** The grid voltage setpoint that affects reactive power control at the third level.
-*  **Vac VarV4 \[80~120 %]:**
-    *   **Description:** The grid voltage setpoint that affects reactive power control at the fourth level.
-*   **Vac VarQ1 \[10~45 %]:**
-    *   **Description:**  Reactive power percentage at level 1.
-*   **Vac VarQ2 \[10~45 %]:**
-      *   **Description:**  Reactive power percentage at level 2.
-*   **Vac VarQ3 \[10~45 %]:**
-     *   **Description:**  Reactive power percentage at level 3.
-*  **Vac VarQ4 \[10~45 %]:**
-      *  **Description:**  Reactive power percentage at level 4.
- *  **Var Var RspTime \[1~300 S]:**
-     *   **Description:**  Response time to achieve the desired reactive power when the grid voltage changes.
-*  **lockinPwr \[0~100 %Pmax]:**
-     *  **Description:** The Inverter's active power lock-in point. At this power the inverter can start injecting VARs.
-*  **lockoutPwr \[0~100 %Pmax]:**
-    *   **Description:** The Inverter's active power lock-out point. At this power the inverter will stop injecting VARs.
+⚠️ These control when and how the inverter returns to the grid after it has disconnected. Voltage **and** frequency must stay inside these windows for the whole reconnection time.
 
-**18. Grid Settings - PQ Curve**
+| Setting | Range | US default | What it does |
+| --- | --- | --- | --- |
+| ReconnectFreqUp | | 60.10 Hz | Upper frequency limit for reconnecting |
+| ReconnectFreqLow | | 59.50 Hz | Lower frequency limit for reconnecting |
+| ReconnectVoltUp | 80–120 %Un | 105.0 % | Upper voltage limit for reconnecting |
+| ReconnectVoltLow | 80–120 %Un | 91.7 % | Lower voltage limit for reconnecting |
+| Inv NorRampRate | 0.01–100 %Pn/s | 0.33 %/s | How fast output rises in a normal start |
+| Inv SoftRampRate | 0.01–100 %Pn/s | 0.33 %/s | How fast output rises after a grid fault |
+| grid reconnection time | 0.1–600 s | 300 s | How long the grid must stay normal before the inverter reconnects |
 
-These settings control the power-dependent reactive power adjustment, used when Reactive Type is set to *QP Wave*.
+These settings never disconnect the inverter. Sections 10, 12 and 13 do that.
 
-*   **PQ\_Q1 \[-0.45~0.45]:**
-    *  **Description:** First level reactive power setting
-*  **PQ\_Q2 \[-0.45~0.45]:**
-     *  **Description:** Second level reactive power setting
-*   **PQ\_Q3 \[-0.45~0.45]:**
-   *    **Description:** Third level reactive power setting
-*   **PQ\_Q1' \[-0.45~0.45]:**
-    *    **Description:** First level reactive power setting, when the inverter is selling power back to the grid
-*   **PQ\_Q2' \[-0.45~0.45]:**
-      *  **Description:** Second level reactive power setting, when the inverter is selling power back to the grid
-*   **PQ\_Q3' \[-0.45~0.45]:**
-     *  **Description:** Third level reactive power setting, when the inverter is selling power back to the grid.
-*  **PQ\_response\_time \[0~300 S]:**
-     *   **Description:** Response time to achieve the desired reactive power when the active power changes.
+At 0.33 % per second, output takes about five minutes to reach full power. A slow start after an outage is normal.
 
-**19. Grid Settings - Voltage Ridethrough**
+## 12. Grid Settings - Voltage Protect
 
-These settings determine whether the inverter should remain connected during voltage fluctuations on the grid.
+⚠️ These decide when an abnormal grid voltage forces the inverter to disconnect. There are three levels for high voltage (HV) and three for low voltage (LV), and each has a threshold and a time.
 
-*   **LVRT enable \[true/false]:**
-     *   **Description:** Enables or disables Low Voltage Ride-Through (LVRT) capability.
-         *  **Technical Explanation:**  LVRT helps the inverter remain operational during short periods of low grid voltage.
-*  **HVRT enable \[true/false]:**
-     *   **Description:** Enables or disables High Voltage Ride-Through (HVRT) capability.
-        *   **Technical Explanation:**  HVRT helps the inverter remain operational during short periods of high grid voltage.
+**The clear time (`ClrTime`) is how long the inverter may stay connected once the threshold is passed. It is not the wait before reconnecting**, which is *grid reconnection time* in section 11. Raising a clear time keeps the inverter on a faulty grid for longer.
 
-**20. Grid Settings - Detection Protection**
+| Level | Trip range | ClrTime range | US default | Meaning of the default |
+| --- | --- | --- | --- | --- |
+| Vac HV1 | 100–140 % | 0–300 s | 110 % / 13 s | Above 110 %, disconnect within 13 s |
+| Vac HV2 | 10–150 % | 0–300 s | 120 % / 0.16 s | Above 120 %, disconnect almost at once |
+| Vac HV3 | 100–140 % | 0–300 s | 120 % / 0.16 s | Same as HV2 |
+| Vac LV1 | 1–100 % | 0–300 s | 88 % / 21 s | Below 88 %, disconnect within 21 s |
+| Vac LV2 | 0.1–100 % | 0–300 s | 50 % / 2 s | Below 50 %, disconnect within 2 s |
+| Vac LV3 | 0.1–100 % | 0–300 s | 50 % / 2 s | Same as LV2 |
 
-These settings enable protection and safety features related to the grid:
+Small deviations are tolerated for longer and large ones for a very short time. Percentages are of the nominal voltage. Some app versions spell the time `CltTime`. The odd lower limit of 10 % for HV2 is also in Megarevo's protocol, so it is not a typing error here.
 
-*   **Active Island Enable \[true/false]:**
-     *   **Description:** Enables or disables anti-islanding protection to prevent the inverter to continue feeding the local grid when a grid outage is detected.
-*   **Leakage Current Detection Enable \[true/false]:**
-    *   **Description:** Enables or disables the detection of leakage current.
-     *   **Technical Explanation:** monitors leakage current to prevent electrical accidents.
-*   **Insulation Detection Enable \[true/false]:**
-    *    **Description:** Enables or disables insulation detection.
-        *   **Technical Explanation:** monitors insulation status to prevent electrical accidents.
+Your utility may require other values, so expect yours to differ. [Defaults for the other standards](docs/grid-standard-defaults.md#voltage-trip-points)
 
-**21. Other Settings**
+## 13. Grid Settings - Frequency Protect
 
-These parameters control a range of other functionalities.
+⚠️ These work like the voltage levels in section 12, for frequency. HF is high frequency and LF is low frequency.
 
-*   **CT inversely \[true/false]:**
-    *   **Description:** Enables or disables the reverse of the CT. When the CT is installed in reverse, enabling this option will correct the reading.
+| Level | Trip range | ClrTime range | US default |
+| --- | --- | --- | --- |
+| Fac HF1 | 40–70 Hz | 0–3000 s | 61.2 Hz / 300 s |
+| Fac HF2 | 40–70 Hz | 0–300 s | 62.0 Hz / 0.16 s |
+| Fac HF3 | 40–70 Hz | 0–300 s | 62.0 Hz / 0.16 s |
+| Fac LF1 | 40–70 Hz | 0–3000 s | 58.5 Hz / 300 s |
+| Fac LF2 | 40–70 Hz | 0–300 s | 56.5 Hz / 0.16 s |
+| Fac LF3 | 40–70 Hz | 0–300 s | 56.5 Hz / 0.16 s |
 
-*   **Zero Export Power \[-500~500]:**
-    *   **Description:** Used in zero export mode to ensure that no excess power is sent back to the grid. A positive input takes power from the grid, and a negative input sells power to the grid.
+[Defaults for the other standards](docs/grid-standard-defaults.md#frequency-trip-points)
 
-*  **home load enable \[true/false]:**
-     *   **Description:** Enables or disables an home load port.
-*   **no bat func \[true/false]:**
-    *   **Description:** When enabled, the system can operate without a battery connected to it.
+## 14. Grid Settings - PU Curve
 
-*   **BMS Aux manage \[true/false]:**
-   *   **Description:** Allows the Inverter to manage the battery aux pins if supported by the BMS.
-*   **BatLowCap Standby \[true/false]:**
-    *   **Description:** If enabled, will put the inverter into standby when a low-battery alarm is triggered.
-*  **Forced OffGrid \[true/false]:**
-     *   **Description:** Enables the Forced Off-Grid mode. *See Work Mode FORC OFFGRID in Chapter 3.3 for more details*
-*   **RSD Button En \[true/false]:**
-    *   **Description:** Enable or Disable RSD button
- *   **ARC Enable \[true/false]:**
-     *  **Description:** Enable or disable ARC detection function
-*   **Ban Fast Check of Grid Voltage \[true/false]:**
-    *   **Description:** When enabled, the fast checking of Grid Voltage will be disabled to prevent false alarms.
-*  **10Min Over Volt \[true/false]:**
-    *  **Description:** Enables or disables 10-minute average voltage checks.
-*   **Test Cmd2-Bit3 \[true/false]:**
-     *  **Description:** Debug parameter, should be set to default
-*  **Test Cmd2-Bit5 \[true/false]:**
-    *  **Description:** Debug parameter, should be set to default
-*  **Test Cmd2-Bit8 \[true/false]:**
-    *    **Description:** Debug parameter, should be set to default
-*  **Test Cmd2-Bit9 \[true/false]:**
-    *  **Description:** Debug parameter, should be set to default
-*   **Cancel Battery
+⚠️ Also called **Volt-Watt**: the inverter lowers its power (P) as grid voltage (U) rises. This helps keep the neighbourhood voltage in range.
+
+| Setting | Range | US default | What it does |
+| --- | --- | --- | --- |
+| Generating Voltage Response | on/off | Off | Applies the curve to power sent to the grid |
+| Charging Voltage Response | on/off | Off | Limits charging power when the voltage is abnormal |
+| Vac Pwr Start | 105–115 % | 106 % | Voltage where the reduction starts |
+| Vac Pwr Stop | 105–115 % | 110 % | Voltage where output reaches zero |
+| Vac Pwr RspTime | 0.01–60 s | 0.5 s | How quickly the inverter follows the curve |
+
+Between the start and stop points, power falls in a straight line.
+
+## 15. Grid Settings - PF Curve
+
+⚠️ Also called **Frequency-Watt**: the inverter changes its power (P) as grid frequency (F) moves away from normal. **It has nothing to do with power factor**, which is in section 16.
+
+| Setting | Range | US default | What it does |
+| --- | --- | --- | --- |
+| Generating Frequency Response | on/off | Off | Applies the curve to power sent to the grid |
+| Charging Frequency Response | on/off | Off | Applies it to charging power |
+| Fac Pwr HFDb | 0–2 Hz | 0.036 Hz | High-frequency dead band: how far the frequency may rise before output is reduced |
+| Fac Pwr HFK | 1–300 %Pn/Hz | 40 %Pn/Hz | How much power is cut for each Hz beyond the dead band |
+| Fac Pwr HFRspTime | 0.05–30 s | 0.4 s | Response time for high frequency |
+| Fac Pwr LFDb | 0–2 Hz | 0.036 Hz | Low-frequency dead band |
+| Fac Pwr LFK | 1–200 %Pn/Hz | 40 %Pn/Hz | Change in power for each Hz below the dead band. Build 20240428 accepts up to 50 |
+| Fac Pwr LFRspTime | 0.05–30 s | 0.4 s | Response time for low frequency |
+| Overfrequency recovery dead band | 0–1 Hz | 0.1 Hz | How far the frequency must come back before full power is allowed again |
+
+## 16. Grid Settings - Reactive Type
+
+⚠️ Chooses how the inverter handles reactive power. Your utility normally tells you which mode to use. Only one is active at a time.
+
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| Reactive Type | PowerFactor, ReactPower, QUWave, QPWave | PowerFactor | The control mode |
+| Power Factor | −1 to −0.8, 0.8 to 1 | 1.00 | Used in *PowerFactor* mode. The manuals write it as L0.80–L0.99 or C0.80–C1.00. Which sign is leading or lagging is unconfirmed |
+| Reactive Power | −65 to 65 | 0 | Used in *ReactPower* mode: a fixed amount of reactive power in percent. The documents don't say of what; the inverter's rating is the usual meaning |
+
+- *PowerFactor* keeps a constant power factor. At 1.00 there is no reactive power.
+- *ReactPower* keeps a constant amount of reactive power.
+- *QUWave* (**Volt-VAR**) follows the grid voltage, using section 17.
+- *QPWave* (**Watt-VAR**) follows the active power, using section 18.
+
+## 17. Grid Settings - QU Curve
+
+⚠️ Used when Reactive Type is *QUWave*. The inverter supports the grid by injecting reactive power when the voltage is low and absorbing it when the voltage is high.
+
+| Setting | Range | US default | What it does |
+| --- | --- | --- | --- |
+| Vac VarV1 | 80–120 % | 92 % | At or below this voltage, inject the full Q1 |
+| Vac VarV2 | 80–120 % | 98 % | Start of the neutral zone |
+| Vac VarV3 | 80–120 % | 102 % | End of the neutral zone |
+| Vac VarV4 | 80–120 % | 108 % | At or above this voltage, absorb the full Q4 |
+| Vac VarQ1 | 10–45 % | 44 % | Reactive power injected at V1 |
+| Vac VarQ2 | 0–45 % | 0 % | Reactive power at V2, normally 0 |
+| Vac VarQ3 | 0–45 % | 0 % | Reactive power at V3, normally 0 |
+| Vac VarQ4 | 10–45 % | 44 % | Reactive power absorbed at V4 |
+| Var Var RspTime | 1–300 s | 0.5 s | Response time. The factory value is below the range the app offers |
+| lockinPwr | 0–100 % | 20 % | Active power above which the function starts |
+| lockoutPwr | 0–100 % | 5 % | Active power below which it stops |
+
+The voltages must rise from V1 to V4. Between two points the value changes in a straight line. Some app versions show 10–45 % for Q2 and Q3, but the inverter accepts 0.
+
+## 18. Grid Settings - PQ Curve
+
+⚠️ Used when Reactive Type is *QPWave*. The reactive power depends on how much active power is flowing. P points are a percentage of rated power, and Q points run from −0.45 to 0.45.
+
+| Point | Applies when | Default P | Default Q |
+| --- | --- | --- | --- |
+| PQ_P1 / PQ_Q1 | Exporting | 20 % | 0 |
+| PQ_P2 / PQ_Q2 | Exporting | 50 % | 0 |
+| PQ_P3 / PQ_Q3 | Exporting | 100 % | −0.44 (absorb) |
+| PQ_P1' / PQ_Q1' | Charging from the grid | 20 % | 0 |
+| PQ_P2' / PQ_Q2' | Charging from the grid | 50 % | 0 |
+| PQ_P3' / PQ_Q3' | Charging from the grid | 100 % | +0.44 (inject) |
+
+`PQ_response_time` (0–300 s, default 10 s) sets how quickly the inverter follows the curve.
+
+The names and defaults match the IEEE 1547 watt-VAR curve, where the primed points are the charging side. Some models show these settings as N/A.
+
+## 19. Grid Settings - Voltage Ride-through
+
+⚠️ Ride-through keeps the inverter connected during short voltage dips or peaks, so that a brief disturbance doesn't switch off many inverters at once.
+
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| LVRT enable | on/off | Off | Ride through short periods of low voltage |
+| HVRT enable | on/off | Off | Ride through short periods of high voltage |
+
+Many grid codes require both. Leave them as your installer set them. How long the inverter stays connected depends on the trip levels in section 12.
+
+## 20. Grid Settings - Detection Protection
+
+⚠️ These are safety functions, and all three are on by default. Don't turn them off to clear a fault message. Find the cause first.
+
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| Active Island Enable | on/off | On | Anti-islanding: disconnects from a dead grid so the inverter can't feed lines that utility workers believe are off. **Never turn this off on a grid-connected system** |
+| Leakage Current Detection Enable | on/off | On | Stops the inverter when current leaks to earth, which can mean damaged wiring or a shock hazard |
+| Insulation Detection Enable | on/off | On | Tests the insulation between the solar wiring and earth |
+
+**The insulation test runs once a day**, when the panels first see light. With the grid connected, the loads are switched to the grid during the test. **Without a grid, the backup output is off for about a minute**, so off-grid homes lose power briefly every morning. Some forum users turn the test off for that reason, and give up its protection.
+
+## 21. Other Settings
+
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| CT inversely | on/off | Off | Reverses the reading of current transformers that were fitted backwards. The arrow on each CT should point to the grid |
+| Zero Export Power | −500 to 500 W | 0 | The grid power the inverter aims for. Positive values import a little all the time, which gives a margin against accidental export. Negative values export |
+| home load enable | on/off | On | Includes loads on the grid side of the inverter, such as the main panel, in the consumption figures. It changes the statistics and does not switch an output |
+| no bat func | on/off | Off | For running without a battery. Hides the "battery not connected" and BMS communication alarms |
+| BMS Aux manage | on/off | Off | Megarevo's protocol describes it as reducing charge power near the end of charging. A technician on the forum understands it as letting the inverter switch the BMS's charge and discharge |
+| BatLowCap Standby | on/off | Off | Puts the inverter in standby when the battery is low |
+| ⚠️ Forced OffGrid | on/off | Off | Runs the loads from solar and battery with the grid disconnected. See below |
+| RSD Button En | on/off | On | Makes the inverter follow its ON/OFF (rapid shutdown) button. Releasing the button stops the inverter and cuts the 12 V supply to rapid-shutdown devices on the panels |
+| ARC Enable | on/off | Off | Arc-fault detection on the solar wiring. Electrical codes often require it for rooftop solar |
+| ⚠️ Ban Fast Check of Grid Voltage | on/off | Off | Turns **off** the fast check for abnormal grid voltage. Leave it off unless support asks for it |
+| 10Min Over Volt | on/off | Off | Also checks the 10-minute average voltage, as some European rules require |
+| Test Cmd2-Bit3 | on/off | Off | Sources disagree. Megarevo's protocol calls it "MPPT small coefficient" (solar tracking), the firmware calls it peak shaving. Leave it off |
+| ⚠️ Test Cmd2-Bit5 | on/off | Depends on model | Tells the inverter which current-sensing resistors it has. The firmware turns it **on for 10 kW models and larger** and leaves it off for smaller ones. The wrong setting makes the inverter misread its own current. Never change it |
+| ⚠️ Test Cmd2-Bit8 | on/off | Off | Allows 2× overload. Leave it off |
+| Test Cmd2-Bit9 | on/off | Off | Works backwards: **on stops** the inverter from regulating L1 and L2 separately |
+| ⚠️ Cancel Battery LV alarm | on/off | Off | Hides the low battery voltage alarm |
+| DSP debug 485 | on/off | Off | On LNA models this is **weak-grid mode**. On G2 models it is a debugging output |
+
+**Forced OffGrid.** On the SK-8LNA-A this is a fourth Work Mode called `FORC OFFGRID`. While the inverter runs normally, it stays disconnected from the grid and the loads run from solar and battery. If the inverter has a fault, it stops and the grid feeds the loads. Megarevo's protocol lists the app switch for three-phase models only, so it may do nothing on others.
+
+## 22. Peakshift Settings
+
+Used only when Work Mode is *Peak Shift* **and** Advance Work Mode is disabled. There are three charge windows and three discharge windows, repeated every day.
+
+| Setting | Default |
+| --- | --- |
+| Charge start time1 / end time1 | 00:00 – 00:02 |
+| Discharge start time1 / end time1 | 00:03 – 23:59 |
+| Charge and discharge times 2 and 3 | 00:00 – 00:00 (unused) |
+
+| Window | What happens |
+| --- | --- |
+| Charge | Solar charges the battery first. Without solar, the grid charges the battery and feeds the loads |
+| Discharge | Solar and battery feed the loads. **With Sell Enable on, the battery also exports to the grid** |
+| Neither | Solar feeds the loads and the surplus goes to the grid. The battery rests |
+
+- Windows must not overlap.
+- A window can't cross midnight. To charge from 21:00 to 05:00, use two: 21:00–23:59 and 00:00–05:00.
+- ⚠️ At least one forum user could not stop the battery from exporting in this mode, even with selling disabled. Check your meter.
+- For more control, use Time of Use in [section 29](#29-advanced-work-mode---time-slot).
+
+## 23. Parallel Set
+
+For two or more inverters working together.
+
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| Parallel Enable | on/off | Off | Turns on parallel operation |
+| Parallel Master/Slave | master, slave | master | Exactly one inverter must be the master |
+| Common Battery Enable | on/off | On | All inverters share one battery bank. The BMS cable goes to the master only |
+| Common GridCT Enable | on/off | Off | All inverters use the CTs connected to the master. When off, each needs its own CTs. Required if you use home load metering |
+| 3 Phase Enable | on/off | Off | Builds a three-phase supply from single inverters |
+| Phase of this machine | A, B, C | A | This inverter's phase in a three-phase setup |
+| Parallel Num | 0–99 | 1 | Total number of inverters |
+| Parallel Addr | 0–99 | 1 | This inverter's address. Master is 1, slaves are 2, 3 and so on. No duplicates. The SK-8LNA-A manual allows 1 to 8 |
+| Parallel Charge Current | 0–1000 A | 100 A | Total charge current **for the whole system**, shared between the inverters. Set on the master |
+| Parallel Discharge Current | 0–1000 A | 100 A | Total discharge current for the whole system. Set on the master |
+
+- Use the same firmware version on every inverter.
+- Keep the load cables from each inverter about the same length, and the grid cables too, so they share the load evenly.
+- Connect the inverters to each other with network cables on the two CAN ports. Either port works.
+- With a generator, connect the start signal to the master only, and use the same generator settings on every inverter.
+- A "parallel fail" alarm usually means a wrong number, a duplicate address or a cable problem.
+
+**Three-phase 120/208 V from three LNA units**, as described by a technician on the forum: set Grid Set to *US 208 V* and 3 Phase Enable on for all three, then give them phases A, B and C. Each unit feeds two of the three phases: A/B, B/C and C/A.
+
+## 24. Generator Set
+
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| GEN Enable | on/off | Off | Turns on the generator functions |
+| GEN Charge Enable | on/off | Off | Lets the generator charge the battery |
+| GEN Auto Start | on/off | Off | The inverter starts and stops the generator through its two-wire contact (`DRYO_1A` and `DRYO_1B`) |
+| GEN Manual Start (`GEN Manual On`) | on/off | Off | Manual control. Use either this or Auto Start, never both |
+| GEN Manual CMD | on/off | Off | The run command in manual control |
+| GEN Connect to Grid Input | on/off | Off | Turn on if the generator is wired to the **grid** port instead of the generator port |
+| GEN Start SOC (Lithium) | 0–100 % | 20 % | Auto Start starts the generator below this charge |
+| GEN Stop SOC (Lithium) | 0–100 % | 90 % | Auto Start stops it above this charge. Must be higher than the start value |
+| GEN Charges the Battery Current | 0–200 A | 30 A | Most charge current from the generator |
+| GEN Maximum Operating Time | 0–24 h | 10 h | Longest run per day. 24 h means no limit |
+| GEN Cooling Time | 0–24 h | 2 h | Rest time before the generator may start again |
+| GEN Power | 0–30000 W | 8000 W | The generator's rated power. Don't enter more than it can deliver |
+| GEN Stop2 SOC (Day Time) (Lithium) | 0–100 % | 50 % | Unconfirmed. By its name, a lower stop value for daytime, so solar can finish the charge |
+| ⚠️ GEN Voltage Low / High | 0–300 V | 200 V / 260 V | Accepted generator voltage |
+| ⚠️ GEN Frequency Low / High | 40–70 Hz | **45 Hz / 55 Hz** | Accepted generator frequency |
+| GEN Start Volt (Lead-Acid) | 40–60 V | 44.0 V | Auto Start voltage for lead-acid batteries |
+| GEN Stop Volt (Lead-Acid) | 40–60 V | 54.0 V | Auto stop voltage for lead-acid batteries |
+
+- ⚠️ **For a 60 Hz generator, change the frequency limits**, for example to 57–63 Hz. The factory window of 45–55 Hz excludes 60 Hz.
+- The generator's voltage and frequency must also fit the grid standard and limits in sections 8 and 10.
+- The charge current needs power: 100 A into a 48 V battery takes more than 5 kW. One technician suggests charging with about half the generator's rated power.
+- If the generator stops by itself before the battery reaches the stop value, Auto Start does not try again. Set the start value again to re-arm it.
+
+## 25. Generator Set - 2
+
+Megarevo's protocol marks these as "non-standard use", so many inverters ignore them.
+
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| GEN WarmupTime | 0–10000 s | 60 s | How long the generator warms up before it is loaded |
+| GEN Stop PowerRatio | 0–100 % | 0 % | Unconfirmed. By its name, stops the generator when it delivers less than this share of its power |
+| Function Voltage Max Protection (average value at 10 minutes) | 0–10000 min | | The label looks like an app mistake. In this position the inverter has a *generator stop confirmation time* |
+| GEN StopTime | 0–10000 min | | Generator stop time. The protocol gives minutes, but the stored default of 60 suggests seconds |
+
+## 26. Advanced Work Mode - Normal (L1,H1,LNA)
+
+Read [how the operating modes fit together](#how-the-operating-modes-fit-together) first.
+
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| Advance Work Mode | disable, sell first, limit grid consumption, zero export | disable | The advanced mode. Anything except *disable* overrides Work Mode |
+| Grid Charge Enable | on/off | Off | Main switch for charging the battery from the grid. If it is off, the grid never charges the battery, whatever the time slots say |
+| Bat Priority | on/off | Off | Solar charges the battery before it feeds the loads. Useful before a storm |
+| Charge Solar Only | on/off | Off | Never charge from the grid. Overrides Grid Charge Enable |
+| CT Limit Power | 0–30000 W | 0 W | Used in Limited Consumption mode: the grid covers this much of the load first and the battery covers the rest. At 0 the battery covers everything it can |
+| Grid Capacity Power | 0–30000 W | 16000 W | Most power taken from the grid for loads and battery charging together. Keep it within what your breaker and wiring allow |
+
+## 27. Advanced Work Mode - Normal (L1,H1,LNA) - 2
+
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| AdvanMode Grid EodHyst | 0–100 % | 5 % | A margin around the target charge in each time slot |
+
+With a slot target of 50 % and a margin of 5 %, the battery discharges above 55 %, charges below 45 %, and rests in between.
+
+## 28. Advanced Work Mode - Normal (G2,H3)
+
+Only for G2 and H3 models. No document describing these was found, so apart from the two shared settings they are **unconfirmed**.
+
+| Setting | Range | What it probably does |
+| --- | --- | --- |
+| Advance Work Mode (PV Energy Priority) | disable (load first), sell first, preferential battery charging | Where solar power goes first |
+| Grid Charge Enable | on/off | As in section 26 |
+| Grid Consumption Limits Enable | on/off | Turns on a limit for power taken from the grid |
+| Constant Grid Power Enable | on/off | Holds grid power at a fixed value |
+| Grid Power Limit Value | 0–30000 W | The value for the two settings above |
+| Grid Capacity Power | 0–30000 W | As in section 26 |
+
+## 29. Advanced Work Mode - Time Slot
+
+Six time slots a day, each with its own target. They work only when **Advance Work Mode is on and Time of Use is enabled**.
+
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| Time of Use Enable | on/off | Off | Turns on the time slots |
+| Slot1–6 Start / Stop Time | time | See below | The slot's window |
+| Slot1–6 Power | 0–30000 W | 8000 W | Most power used to charge or discharge the battery in this slot |
+| Slot1–6 Bat Soc (Lithium) | 0–100 % | 50 % | Target charge. Above it the battery may discharge, below it the battery charges |
+| Slot1–6 Grid Charge Enable | on/off | Off | Lets the grid charge the battery up to the target. **Grid Charge Enable in section 26 must be on too** |
+| ⚠️ Slot1–6 Sell Enable | on/off | Off | In Sell First mode, lets the battery export down to the target |
+
+Default slots: 00:00–05:00, 05:00–08:00, 08:00–10:00, 10:00–15:00, 15:00–18:00 and 18:00–23:59.
+
+- ⚠️ **No slot may cross midnight.** In build 20240428, a single slot whose stop time is earlier than its start time switches off the **whole** schedule, without a warning. The example in the SK-8LNA-A manual has such a slot (20:00 to 01:00). Split it into 20:00–23:59 and 00:00–01:00.
+- **Cover the whole day.** The documents disagree about what happens outside the slots: one says the battery does not discharge, another says the inverter runs in Self Consume.
+- Slots you don't need can stay at 00:00–00:00. The newer LNA manual says slot 1 must not be left that way.
+- If slots overlap, the one with the lowest number applies.
+
+**Example:** cheap power from 00:00 to 06:00, expensive power from 16:00 to 21:00, no selling from the battery. This shows how the settings combine and has not been tested on an inverter.
+
+| Slot | Time | Power | Target | Grid charge | Result |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 00:00–06:00 | 5000 W | 100 % | On | Charge from the grid at the cheap rate |
+| 2 | 06:00–11:00 | 8000 W | 100 % | Off | Keep the battery full, using solar only |
+| 3 | 11:00–16:00 | 8000 W | 100 % | Off | Same |
+| 4 | 16:00–21:00 | 8000 W | 20 % | Off | Run the home from the battery |
+| 5 | 21:00–22:30 | 8000 W | 20 % | Off | Same, until 20 % |
+| 6 | 22:30–23:59 | 8000 W | 20 % | Off | Same |
+
+Set Advance Work Mode to *limit grid consumption*, and turn on Grid Charge Enable and Time of Use Enable.
+
+## 30. Advanced Work Mode - Time Slot - 2
+
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| Slot1–6 Bat Volt (Lead-acid) | 40–620 V | 44.0 V | Target voltage for each slot. It replaces the SOC target when Bat-Type is *Lead-Acid*. 48 V models accept 40.0 to 59.5 V |
+
+## 31. AC Couple
+
+For solar panels with their own inverters (microinverters or a string inverter) connected to the hybrid inverter's AC side.
+
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| AC Couple ConnectTerminal | Disable, Load2, Gen | Disable | Where the other solar inverter is connected. The LNA manual uses the generator port. Build 20240428 accepts only *Disable* and *Load2*, so *Gen* may need newer firmware |
+| AC Couple Trip SOC | 0–100 % | 90 % | During an outage, the other solar inverter is switched off above this charge, so the battery isn't overcharged. It returns when the charge has dropped by 10 points |
+| AC Couple Response Coefficient | 1–100 | 60 | How quickly the inverter steps the frequency to control the other inverter. Lower it if the solar inverter keeps dropping out |
+| AC Couple Trip Frequency | 40–70 Hz | 65 Hz | The frequency used to switch the other inverter off |
+
+- These settings only act **during an outage**. With the grid present, the hybrid inverter can't control the other one, which may export freely.
+- The other inverter must reduce its power when the frequency rises. Check that it supports this.
+- You need a lithium battery.
+- When you use the generator port for AC coupling, turn off all the switches in section 24.
+- If a generator is needed, the manual says the hybrid inverter switches the AC-coupled inverter off first.
+
+## 32. Battery Energy Management (Custom)
+
+"Custom model available" in the app means these only work on specially made models. No document describes them. The defaults come from the firmware, and the descriptions are **unconfirmed** and based on the names.
+
+| Setting | Range | Default | What it probably does |
+| --- | --- | --- | --- |
+| Grid Support SOC | 0–100 % | 10 % | Charge at which the battery stops discharging on grid |
+| Grid Chg End Soc | 0–100 % | 100 % | Charge at which charging from the grid stops |
+| Aux Load Soc On | 0–100 % | 0 % | Charge at which the auxiliary load output turns on |
+| Aux Load Soc Off | 0–100 % | 0 % | Charge at which it turns off |
+| Restar Soc | 0–100 % | 25 % | Charge needed to restart after a low-battery shutdown |
+| BatLowRecovere SOC | 0–100 % | | Charge at which the low-battery alarm clears |
+| BatLow Alarm SOC | 0–100 % | | Charge that triggers the low-battery alarm |
+| Discharge End SOC | 0–100 % | | Charge at which discharging stops |
+| Aux Load Vol On | 40–600 V | 44.0 V | Voltage at which the auxiliary load output turns on |
+| Aux Load Vol Off | 40–600 V | 40.0 V | Voltage at which it turns off |
+| Grid Support Volts | 40–600 V | 44.0 V | Lead-acid voltage at which discharging on grid stops |
+| Eod Hyst | 0–15 V | 2.0 V | Lead-acid voltage recovery needed before discharging again |
+
+## 33. Battery 485 Communication Parameter (Custom)
+
+Used with batteries that communicate over RS485. ⚠️ Take the voltages from your battery's data sheet.
+
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| 485 Charge Voltage | 0.1–60 V | 56.5 V | Charging voltage |
+| 485 Charge Voltage for Cur | 0.1–60 V | 55.5 V | Battery voltage at which the charge current starts to be reduced |
+| 485 Max Charge Current | 0–190 A | 140 A | Most charge current **for each battery**. The inverter multiplies it by the number of batteries |
+| 485 Max DisCharge Current | 0–190 A | 140 A | Most discharge current for each battery |
+| 485 BMS Version | 0–10 | 1 | Protocol version of the battery |
+| 485 Cell Max ChargeVoltage | 0.001–4 V | 3.65 V | Highest cell voltage |
+| 485 Cell Min ChargeVoltage | 0.001–4 V | 2.65 V | Lowest cell voltage |
+
+## 34. Other Settings - 2
+
+This screen is in newer app versions.
+
+> **⚠️ `Test Cmd3-Bit5` to `Test Cmd3-Bit10` switch off grid protection.** Megarevo's protocol V2.4 describes each one as disabling a level of voltage or frequency protection. Keep them all **off**. With them on, the inverter may stay connected to a grid that is dangerous or out of specification.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Grid Peak Shaving Enable | Off | Limits the power taken from the grid during set hours. See section 37 for the power and times |
+| Generator ramp Enable | Off | Loads the generator gradually |
+| Test Cmd3-Bit2 | Off | Reserved |
+| Off Grid Display Abnormal | Off | Shows grid faults while running off-grid |
+| Cei Eps Mutex | Off | An interlock between the CEI function (CEI 0-21 is the Italian grid code) and the backup output |
+| ⚠️ Test Cmd3-Bit5 | Off | On disables level 1 **voltage** protection |
+| ⚠️ Test Cmd3-Bit6 | Off | On disables level 2 voltage protection |
+| ⚠️ Test Cmd3-Bit7 | Off | On disables level 3 voltage protection |
+| ⚠️ Test Cmd3-Bit8 | Off | On disables level 1 **frequency** protection |
+| ⚠️ Test Cmd3-Bit9 | Off | On disables level 2 frequency protection |
+| ⚠️ Test Cmd3-Bit10 | Off | On disables level 3 frequency protection |
+| Test Cmd3-Bit11 | Off | Reserved |
+| ⚠️ 208V 3Ph wiring check Prohibited | Off | Turns off the wiring check for 208 V three-phase systems |
+| L2 Reverse connection | Off | Unconfirmed |
+| CT self check | Off | Lets the inverter check its current transformers |
+
+Build 20240428 supports only the first two. The December 2024 build supports the others.
+
+## 35. Operational Modes (Custom)
+
+| Setting | Range | Default | What it does |
+| --- | --- | --- | --- |
+| Work Mode | As in section 1 | Self Consume | Same setting as in section 1 |
+| Grid Export Limit | 1–16000 W | The inverter's rating | Most power exported to the grid |
+| Export Options | | disable | Reserved in the protocol |
+
+The LNA manual says that when a selling current is also set, the lower of the two limits applies.
+
+## 36. Remaining App Screens
+
+These appear in a parameter export from an R10KLNA, but have no useful effect on most LNA models.
+
+- **OffGridWorkMode (Off-grid machine):** work mode for off-grid-only models.
+- **Grid Settings - cosφ(P) Curve (EU):** `P/Pemax_a` to `P/Pemax_c` and `cosφ_a` to `cosφ_c` set three points where the power factor changes with output, as some European grid codes require.
+- **Grid Settings - Custom model available:** `10 minute OV protection threshold`, its protection time, `Initial start and restart after voltage interruption RED`, `HVRT value` and `LVRT value`. Megarevo's protocol lists these for three-phase models only.
+
+## 37. Settings Not Shown in the App
+
+These exist in the inverter, but may be missing from your app. Some are on the inverter's screen, and all can be read over [Modbus](docs/modbus-registers.md).
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| Time-of-use weekdays | Every day | Chooses the days on which the time slots apply, according to the protocol |
+| Slot generator charging | Off | Lets the generator charge the battery, for each time slot |
+| Grid peak shaving power | 8000 W | Most power taken from the grid while peak shaving is active |
+| Grid peak shaving start / stop | 00:00 / 23:59 | Hours when peak shaving is active |
+| Grid selling current | About 35 A | Another export limit, as a current. The default matches the inverter's rating |
+| AC charge power | 8000 W | Most grid power used to charge the battery |
+| RS485 battery: cell voltage for reduced charging | 3.45 V | Charging slows when any cell goes above this |
+| RS485 battery: largest cell difference | 0.4 V | Allowed difference between the highest and lowest cell |
+| RS485 battery: temperature limits | 0, 10, 45 and 50 °C | Charging is reduced between 0 and 10 °C and between 45 and 50 °C |
 
 ---
+
+## Firmware Notes
+
+The inverter has two processors, and each has its own firmware file:
+
+| File | Processor | What it does |
+| --- | --- | --- |
+| `.axf` | ARM (STM32F103) | Screen, app, Modbus and stored settings |
+| `.out` | TI DSP (TMS320F280049) | Power conversion and grid monitoring |
+
+- Install the ARM and DSP files that belong together.
+- Updates often come without a changelog. A forum member keeps an [archive of firmware, manuals and notes](https://www.dth.net/solar/megarevo/). It is a private website and may go offline.
+- In that archive, the build of 2024-03-01 is described as the most stable. The build of 2024-12-05 has a warning not to use it, after reports of shutdowns with an over-power message.
+- ⚠️ A failed update or the wrong file can leave the inverter unusable. Files for color-screen models may not suit older ones. Read the [recovery notes](https://www.dth.net/solar/megarevo/firmware/8k/recover_from_failed_firmware_update.txt) before you start.
+- After an update, go through [the checks above](#after-a-factory-reset-or-firmware-update).
+
+## Still Unconfirmed
+
+Help with these is welcome, ideally with a manual page or a test on a real inverter:
+
+- All of section 28 (G2 and H3 modes) and section 32 (Battery Energy Management).
+- `Test Cmd2-Bit3`, `L2 Reverse connection` and `GEN Stop2 SOC`.
+- The units and effect of the settings in section 25.
+- Which sign of Power Factor is leading, and what Reactive Power is a percentage of.
+- What the inverter does outside the time slots in section 29.
+- How the DSP uses the trip settings for regions without a table of their own, such as `AU` and `NZ`.
+- What `G2` stands for.
 
 ## Glossary
 
-### Current Transformer (CT) and CT Ratio  
-**Description:** A CT measures AC current and provides a scaled-down current reading for the inverter’s monitoring system. The CT ratio ensures accurate measurement of current flow.  
-**Context:**  
-- **CT Ratio Setting:** Must be configured based on the physical CT’s specifications.  
-- Used to monitor energy flow in grid-tied or hybrid systems.  
+| Term | Meaning |
+| --- | --- |
+| Absorption voltage | The constant voltage in the last part of charging a lead-acid battery, while the current tapers off |
+| Anti-islanding | Disconnecting when the grid fails, so the inverter doesn't feed a dead line |
+| ARC, AFCI | Detection of electrical arcs, which can start fires |
+| BMS | Battery management system: the electronics that protect a lithium battery and report its state |
+| CAN, RS485 | Two kinds of data cable connection between inverter, battery and meter |
+| Clear time (`ClrTime`) | The longest time the inverter may stay connected after a grid limit is passed |
+| CT | Current transformer: a clamp around a cable that measures current. The CT ratio is the relation between the real current and the CT's output |
+| DOD | Depth of discharge: how much of the battery has been used. 80 % DOD leaves 20 % |
+| EPS, backup, LOAD | The output that keeps working during an outage |
+| Float voltage | A lower voltage that keeps a full lead-acid battery topped up |
+| Hysteresis (`Hyst`) | A gap between the switch-off and switch-on points, which prevents rapid switching |
+| LVRT, HVRT | Low and high voltage ride-through: staying connected during short voltage dips or peaks |
+| MPPT | A solar input that finds the panels' best working point |
+| PF, PU, QU, PQ curves | Power against frequency, power against voltage, reactive power against voltage, reactive power against power |
+| Pn, Pmax | The inverter's rated and maximum power |
+| Reactive power, VAR | Power that flows back and forth without doing work. Utilities use it to control voltage |
+| RSD | Rapid shutdown: makes the solar wiring safe for firefighters |
+| SOC | State of charge: how full the battery is |
+| TOU | Time of use: settings that depend on the time of day |
+| Un, Vn | The nominal grid voltage |
 
-### Depth of Discharge (DOD)  
-**Description:** Refers to how much of the battery’s capacity has been used. A higher DOD means more usage, potentially reducing battery lifespan.  
-**Context:**  
-- *On-Grid DOD:* Directly sets how low the battery can discharge when grid-connected.  
-- *Off-Grid DOD:* Governs discharge behavior when the system is not grid-connected.
+## Sources
 
-### Low Voltage Ride-Through (LVRT) and High Voltage Ride-Through (HVRT)  
-**Description:** LVRT allows the inverter to remain connected during short periods of low voltage, while HVRT handles brief overvoltage events.  
-**Context:**  
-- Ensures compliance with modern grid codes.  
-- Helps maintain grid stability during voltage disturbances.
+**Megarevo and rebrand documents**
 
-### Reactive Power Control  
-**Description:** Manages VAR (Volt-Amp Reactive) output to maintain grid stability and compliance with local utility requirements.  
-**Context:**  
-- *Volt-VAR (QU Wave):* Adjusts reactive power based on grid voltage.  
-- *Watt-VAR (QP Wave):* Adjusts reactive power based on active power output.  
-- Used to support grid conditions and meet regulatory requirements.
+- [Vestwoods SK-8LNA-A user manual, version 5.0](https://www.signaturesolar.com/content/documents/EG4/Vestwoods-SK-8LNA-A-240-Manual%20-%201-25-24.pdf)
+- [Megarevo LNA 5–10K P5 series full user manual, May 2025](https://d2n7pqrvwkn1wt.cloudfront.net/public/LNA5-10K-P5+series+%28Colorscreen%29+hybrid+inverter+Full+user+manual-A4-20250523-EN.pdf)
+- "Hybrid Inverter Modbus Protocol V2.4" and "8KLNA Advanced Mode Instructions", both in the [dth.net manual archive](https://www.dth.net/solar/megarevo/manual/)
 
-### Absorption Voltage and Float Voltage  
-**Description:**  
-- **Absorption Voltage:** The voltage at which the battery is held after bulk charging to ensure it reaches full capacity.  
-- **Float Voltage:** A lower voltage used to maintain a fully charged battery without overcharging.  
-**Context:**  
-- *Absorption Voltage:* Defines the charging stage where the current begins to taper off.  
-- *Float Voltage:* Used for long-term maintenance charging of batteries.
+**Firmware**
 
-### Hysteresis  
-**Description:** Prevents rapid on/off switching by introducing a buffer zone, reducing wear and tear on components.  
-**Context:**  
-- *OnGrid EodHyst:* Adds a buffer to prevent frequent discharge/recharge cycles.  
-- *Grid EodHyst in Advanced Work Modes:* Ensures smoother transitions in grid-interactive systems.
+- ARM images `hybrid_appLNAV1.03.24B01D31_20240401.axf` (build 20240428) and `N3Hbw_24A26.axf` (December 2024), for defaults, write limits and setting names
+
+**DIY Solar Forum**
+
+- [Megarevo RxLNA Discussion](https://diysolarforum.com/threads/megarevo-rxlna-discussion.36290/). Particular thanks to WrenchLight, whose [review of an earlier version of this list](https://diysolarforum.com/threads/megarevo-rxlna-discussion.36290/post-1300202) corrected several entries. Their notes on [CT Limit Power](https://diysolarforum.com/threads/megarevo-rxlna-discussion.36290/post-1364573), [generators](https://diysolarforum.com/threads/megarevo-rxlna-discussion.36290/post-1529400), [three-phase setups](https://diysolarforum.com/threads/megarevo-rxlna-discussion.36290/post-1556112) and [battery charging limits](https://diysolarforum.com/threads/megarevo-rxlna-discussion.36290/post-1745080) are used here too
+- An EG4 representative on [why zero export can't be guaranteed](https://diysolarforum.com/threads/megarevo-rxlna-discussion.36290/post-809296)
+- Megarevo's explanation of [the morning insulation test](https://diysolarforum.com/threads/megarevo-rxlna-discussion.36290/post-554729)
+
+**Grid standards**
+
+- [PNNL overview of IEEE 1547-2018](https://nelha.hawaii.gov/wp-content/uploads/2018/12/20.-Charlie-Vartanian_PNNL.pdf), for the meaning of clearing times
+- [IEEE 1547 watt-VAR and volt-watt curves](https://www.osti.gov/servlets/purl/2337858), figure 1
 
 ---
 
