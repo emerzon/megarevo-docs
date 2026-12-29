@@ -155,7 +155,7 @@ Highest battery current the DSP allows. The manual [lists more](../README.md#3-b
 
 ### Solar
 
-- **Each MPPT delivers at most 3600 W and 14 A**, on every LNA size (run). Two of them together can't give more than 7.2 kW.
+- **Each MPPT delivers at most 3600 W and 14 A**, on every LNA size (run). By the inverter's own measurement, two inputs together give about 7.2 kW and all four up to 14.4 kW. One forum user reported about 7.5 kW from two.
 - An input counts as lost below 80 V and comes back at 120 V (run).
 - **There is no scan for partial shading.** With a shaded string that had a small peak of 1500 W and a larger one of 2300 W, the tracking stayed at the small one (run), and the code contains no search for other peaks (read).
 - An input that gives less than 150 W for 30 seconds restarts its tracking. This is normal at dawn and dusk (run).
